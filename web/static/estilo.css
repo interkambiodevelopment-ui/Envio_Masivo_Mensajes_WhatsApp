@@ -139,3 +139,6 @@ textarea{resize:vertical;line-height:1.5}
 /* Casilla con texto (Mensajes: incluir botón «No recibir más») */
 .casilla{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--linea);border-radius:10px;background:var(--fondo);cursor:pointer}
 .casilla input{width:20px;height:20px;margin-top:2px;accent-color:var(--verde);flex:none}
+.acciones-msj{gap:6px;margin-top:6px} .acciones-msj form{margin:0}
+.btn.peligro-txt{color:var(--rojo)} .btn.peligro-txt:hover{border-color:var(--rojo)}
+.acciones-msj .btn{min-height:36px;padding:4px 14px} #tus-mensajes .tabla{max-height:none}

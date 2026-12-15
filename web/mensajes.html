@@ -1,25 +1,34 @@
 {% extends "base.html" %}
 {% block contenido %}
 <div class="titulo"><h1>Mensajes</h1><p class="suave">Cada mensaje es una plantilla que Meta revisa antes de que puedas usarla. Crearla es gratis.</p></div>
-{% if hecho == 'creada' %}<p class="aviso bien">Listo: el mensaje se envió a Meta. Suele aprobarse en minutos, pero puede tardar hasta 24 horas. Cuando esté «Aprobada» aparecerá en Nuevo envío.</p>{% endif %}
+{% if hecho == 'creada' %}<p class="aviso bien">Listo: el mensaje se envió a Meta. Suele aprobarse en minutos, pero puede tardar hasta 24 horas. Cuando esté «Aprobada» aparecerá en Nuevo envío.</p>
+{% elif hecho == 'editada' %}<p class="aviso bien">Listo: el cambio se envió a Meta. Mientras lo revisa (minutos, a veces hasta 24 horas) ese mensaje no se puede usar.</p>
+{% elif hecho == 'eliminada' %}<p class="aviso bien">Mensaje eliminado, también en Meta.</p>
+{% elif hecho == 'oculta' %}<p class="aviso bien">Listo: ese mensaje ya no aparece en Nuevo envío. Puedes volver a mostrarlo cuando quieras.</p>
+{% elif hecho == 'visible' %}<p class="aviso bien">Listo: ese mensaje vuelve a aparecer en Nuevo envío.</p>{% endif %}
 <div class="dos"><div class="columna">
-<section class="panel"><h2>Crear un mensaje nuevo</h2>
-<form method="post" action="/mensajes/crear" class="columna" id="formulario" data-confirmar="Se enviará a Meta para su aprobación. Ya no se podrá editar: si hay que cambiarlo, se crea otro." data-si="Enviar a Meta"><input type="hidden" name="token" value="{{ token }}">
+{% if editando %}<section class="panel" id="editar"><h2>Editar «{{ editando.titulo }}»</h2>
+<p class="suave chico">Meta vuelve a revisar el mensaje y, mientras tanto, no se puede usar. Un mensaje aprobado se puede editar más o menos una vez al día.
+El nombre y si lleva flyer no se pueden cambiar. <a href="/mensajes">Cancelar</a></p>
+<form method="post" action="/mensajes/editar" class="columna" id="formulario" data-imagen="{{ 'si' if editando.imagen else 'no' }}" data-si="Enviar el cambio" data-confirmar=""><input type="hidden" name="token" value="{{ token }}">
+<input type="hidden" name="nombre" value="{{ editando.nombre }}">
+{% else %}<section class="panel"><h2>Crear un mensaje nuevo</h2>
+<form method="post" action="/mensajes/crear" class="columna" id="formulario" data-si="Enviar a Meta" data-confirmar=""><input type="hidden" name="token" value="{{ token }}">
 <div class="campo"><label for="titulo">Nombre del mensaje (solo lo ves tú)</label>
-<input type="text" id="titulo" name="titulo" value="{{ f.titulo }}" maxlength="50" placeholder="Oferta de fin de semana" required></div>
+<input type="text" id="titulo" name="titulo" value="{{ f.titulo }}" maxlength="50" placeholder="Oferta de fin de semana" required></div>{% endif %}
 <div class="campo"><label for="texto">Texto</label>
 <textarea id="texto" name="texto" rows="6" maxlength="1000" required placeholder="Hola [nombre] 🐛 Este fin de semana Gusanito Lector tiene [oferta]. Aprovecha hasta [fecha]. ¿Te separo alguno?">{{ f.texto }}</textarea>
 <span class="suave chico">Usa <b>[nombre]</b>, <b>[oferta]</b> y <b>[fecha]</b> una vez cada uno y en ese orden: se llenan solos al enviar.
 No empieces ni termines con uno de ellos.</span>
 <div class="fila"><button type="button" class="btn sec chico" data-dato="[nombre]">+ [nombre]</button><button type="button" class="btn sec chico" data-dato="[oferta]">+ [oferta]</button><button type="button" class="btn sec chico" data-dato="[fecha]">+ [fecha]</button></div></div>
-<fieldset><legend>¿Lleva flyer arriba?</legend><div class="opciones">
+{% if not editando %}<fieldset><legend>¿Lleva flyer arriba?</legend><div class="opciones">
 <label class="opcion"><input type="radio" name="imagen" value="si" {% if f.imagen != 'no' %}checked{% endif %}><b>Con flyer</b><span class="suave chico">Cada envío usa el flyer que elijas ese día</span></label>
-<label class="opcion"><input type="radio" name="imagen" value="no" {% if f.imagen == 'no' %}checked{% endif %}><b>Solo texto</b></label></div></fieldset>
+<label class="opcion"><input type="radio" name="imagen" value="no" {% if f.imagen == 'no' %}checked{% endif %}><b>Solo texto</b></label></div></fieldset>{% endif %}
 <div class="campo" id="campo-flyer"><label for="flyer">Flyer de ejemplo para que Meta lo revise</label>
 <select id="flyer" name="flyer">{% for x in flyers %}<option value="{{ x }}" {% if x == f.flyer %}selected{% endif %}>{{ x }}</option>{% endfor %}</select>
 {% if sin_app_id %}<span class="aviso mal chico">Falta APP_ID en el archivo .env: sin él no se pueden crear mensajes con flyer.</span>{% endif %}</div>
 <fieldset class="columna"><legend>Botón con enlace <span class="suave chico">(opcional)</span></legend>
-<p class="suave chico">Un botón que abre una página, por ejemplo la del sorteo. La dirección queda fija en el mensaje: si cambia, hay que crear otro mensaje.</p>
+<p class="suave chico">Un botón que abre una página, por ejemplo la del sorteo. La dirección queda fija en el mensaje: si cambia, hay que editarlo o crear otro.{% if editando %} Para quitarlo, deja los dos espacios vacíos.{% endif %}</p>
 <div class="campo"><label for="enlace_texto">Texto del botón (hasta 25 letras)</label>
 <input type="text" id="enlace_texto" name="enlace_texto" value="{{ f.enlace_texto }}" maxlength="25" placeholder="Participar en el sorteo"></div>
 <div class="campo"><label for="enlace_url">Dirección que abre</label>
@@ -31,14 +40,20 @@ No empieces ni termines con uno de ellos.</span>
 reportan el número, Meta baja su calidad, limita los envíos y puede suspenderlo. Quien no quiera más ofertas aún podrá
 responder STOP, porque el pie «{{ pie }}» se agrega siempre.</p>
 <p class="suave chico">Siempre se agrega el pie «{{ pie }}»: quien responda STOP queda dado de baja.</p>
-<div><button class="btn">Enviar a Meta para aprobación</button></div>
+<div class="fila"><button class="btn">{{ 'Enviar el cambio a Meta' if editando else 'Enviar a Meta para aprobación' }}</button>{% if editando %}<a class="btn sec" href="/mensajes">Cancelar</a>{% endif %}</div>
 </form></section>
-<section class="panel"><h2>Tus mensajes</h2>
+<section class="panel" id="tus-mensajes"><h2>Tus mensajes</h2>
 <div class="tabla"><table><tr><th>Mensaje</th><th>Estado en Meta</th></tr>
 {% for x in filas %}<tr><td><b>{{ x.titulo }}</b><br><span class="suave chico">{{ 'Con flyer' if x.imagen else 'Solo texto' }}{% if x.enlace %} · botón «{{ x.enlace[0] }}» que abre <a href="{{ x.enlace[1] }}" target="_blank" rel="noopener">{{ x.enlace[1] }}</a>{% endif %}{% if x.botones %} · botón «No recibir más»{% endif %}</span>
-<details><summary class="chico">Ver texto</summary><p class="chico" style="white-space:pre-wrap">{{ x.texto }}</p></details></td>
-<td><span class="marcaest {{ x.tono }}">{{ x.estado }}</span></td></tr>{% endfor %}</table></div>
-<p class="suave chico">Si Meta rechaza un mensaje, crea otro con el texto corregido y otro nombre.</p></section>
+<details><summary class="chico">Ver texto</summary><p class="chico" style="white-space:pre-wrap">{{ x.texto }}</p></details>
+<div class="fila acciones-msj">
+{% if x.propia %}{% if x.editable %}<a class="btn sec chico" href="/mensajes?editar={{ x.nombre|urlencode }}#editar">Editar</a>{% endif %}{% endif %}
+<form method="post" action="/mensajes/ocultar"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="nombre" value="{{ x.nombre }}"><input type="hidden" name="ocultar" value="{{ 'no' if x.oculta else 'si' }}"><button class="btn sec chico">{{ 'Mostrar en Nuevo envío' if x.oculta else 'Ocultar' }}</button></form>
+{% if x.propia %}<form method="post" action="/mensajes/borrar" data-confirmar="¿Eliminar «{{ x.titulo }}»? Se borra también en Meta y no se puede deshacer. Su nombre no se podrá volver a usar en 30 días." data-si="Eliminar" data-peligro><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="nombre" value="{{ x.nombre }}"><button class="btn sec chico peligro-txt">Eliminar</button></form>{% endif %}
+</div></td>
+<td><span class="marcaest {{ x.tono }}">{{ x.estado }}</span>{% if x.oculta %}<br><span class="marcaest">Oculto en Nuevo envío</span>{% endif %}</td></tr>{% endfor %}</table></div>
+<p class="suave chico"><b>Ocultar</b> solo lo quita de Nuevo envío. <b>Editar</b> (cuando Meta ya respondió) cambia el texto y los botones; Meta lo vuelve a revisar.
+<b>Eliminar</b> lo borra también de Meta. Los mensajes que vienen con el programa solo se pueden ocultar.</p></section>
 </div>
 <aside class="columna fijo"><h2>Así lo verá tu cliente</h2>
 <div class="chat"><div class="burbuja"><img id="foto" alt="Flyer de ejemplo"><p id="vista"></p><p class="pie">{{ pie }}</p></div>
@@ -51,14 +66,17 @@ const EJ = {'[nombre]': 'María', '[oferta]': '2x1 en cuentos infantiles', '[fec
 function vista(){
   const t = $('texto').value.trim();
   $('vista').textContent = t ? t.replace(/\[(nombre|oferta|fecha)\]/gi, m => EJ[m.toLowerCase()]) : 'Escribe el texto a la izquierda.';
-  const con = document.querySelector('[name=imagen]:checked').value !== 'no';
+  const r = document.querySelector('[name=imagen]:checked');
+  const con = r ? r.value !== 'no' : $('formulario').dataset.imagen === 'si';
   $('campo-flyer').hidden = !con; $('foto').hidden = !con || !$('flyer').value;
   if ($('flyer').value) $('foto').src = '/flyer/' + encodeURIComponent($('flyer').value);
   const e = $('enlace_texto').value.trim();
   $('vista-enlace').hidden = !e; $('vista-enlace').textContent = '🔗 ' + e;
   $('vista-enlace').title = $('enlace_url').value.trim();
   $('vista-baja').hidden = !$('baja').checked; $('aviso-baja').hidden = $('baja').checked;
-  $('formulario').dataset.confirmar = 'Se enviará a Meta para su aprobación. Ya no se podrá editar: si hay que cambiarlo, se crea otro.'
+  $('formulario').dataset.confirmar = ($('formulario').dataset.imagen
+      ? 'Se enviará el cambio a Meta. Mientras lo revisa, este mensaje no se podrá usar.'
+      : 'Se enviará a Meta para su aprobación. Luego podrás editarlo, pero Meta lo vuelve a revisar.')
     + ($('baja').checked ? '' : ' ATENCIÓN: irá SIN el botón «No recibir más», con más riesgo de reportes de spam.');
 }
 document.querySelectorAll('[data-dato]').forEach(b => b.addEventListener('click', () => {

@@ -242,6 +242,17 @@ def validar_todas() -> dict[str, list[str]]:
 # ----------------------------------------------------------------------------
 
 
+def body_a_texto(body: str) -> str:
+    """'Hola {{1}}, ...' -> 'Hola [nombre], ...' (para editar un mensaje ya creado)."""
+    for dato, variable in DATOS:
+        body = body.replace(variable, dato)
+    return body
+
+
+def construir_componentes(nombre: str, header_handle: str = "") -> list:
+    return construir_payload(nombre, header_handle)["components"]
+
+
 def construir_payload(nombre: str, header_handle: str, idioma: Optional[str] = None) -> dict:
     """
     `header_handle` es el handle de EJEMPLO de la imagen (Resumable Upload API), no el media_id
@@ -387,7 +398,7 @@ def estado_plantillas(cliente: WhatsAppClient) -> list[dict]:
         if t is None:
             salida.append({"plantilla": n, "estado": "NO_EXISTE", "categoria": "-", "idioma": "-"})
         else:
-            salida.append({"plantilla": n, "estado": t.get("status"), "categoria": t.get("category"),
+            salida.append({"plantilla": n, "estado": t.get("status"), "categoria": t.get("category"), "id": t.get("id"),
                            "idioma": t.get("language"),
                            "motivo_rechazo": t.get("rejected_reason", "")})
     return salida

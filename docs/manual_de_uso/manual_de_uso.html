@@ -50,7 +50,7 @@ cuánto se gastó. No hace falta saber de computadoras: todo se hace desde una p
 <li>Hacer un envío</li>
 <li>Seguir el envío en «Progreso»</li>
 <li>Historial y gastos</li>
-<li>Crear un mensaje nuevo para Meta</li>
+<li>Crear, editar, ocultar o eliminar mensajes</li>
 <li>Flyers</li>
 <li>Bajas: cuando alguien no quiere más mensajes</li>
 <li>Mi cuenta, personas y actividad</li>
@@ -62,7 +62,7 @@ cuánto se gastó. No hace falta saber de computadoras: todo se hace desde una p
 <tr><th>Sección</th><th>Para qué sirve</th></tr>
 <tr><td><b>Nuevo envío</b></td><td>Preparar y enviar una oferta.</td></tr>
 <tr><td><b>Clientes</b></td><td>Crear listas, subir el Excel de clientes, dar de baja o reactivar.</td></tr>
-<tr><td><b>Mensajes</b></td><td>Crear textos nuevos y pedir que Meta los apruebe.</td></tr>
+<tr><td><b>Mensajes</b></td><td>Crear textos nuevos y pedir que Meta los apruebe; editarlos, ocultarlos o eliminarlos.</td></tr>
 <tr><td><b>Progreso</b></td><td>Ver el envío que está saliendo ahora, persona por persona.</td></tr>
 <tr><td><b>Historial</b></td><td>Ver los envíos anteriores y cuánto se gastó.</td></tr>
 <tr><td><b>Tu usuario</b> (arriba a la derecha)</td><td>Cambiar tu contraseña, agregar personas y ver quién hizo qué.</td></tr>
@@ -195,7 +195,7 @@ llevas. El presupuesto solo avisa: no detiene los envíos.</li>
 <span class="boton">Cancelar pendientes</span> (los mensajes que faltan ya no se envían).</li>
 </ul>
 
-<h2>7. Crear un mensaje nuevo para Meta</h2>
+<h2>7. Crear, editar, ocultar o eliminar mensajes</h2>
 <p>WhatsApp solo permite enviar ofertas con textos («plantillas») que <b>Meta aprobó antes</b>. En <b>Mensajes</b> puedes
 crear textos nuevos. Crearlos es gratis.</p>
 <figure><img class="cap" src="img/13_mensajes.png" alt="Mensajes"><p class="pie">Crear un mensaje (aquí, uno de sorteo con botón que abre una página) y la lista de mensajes con su estado en Meta.</p></figure>
@@ -214,12 +214,37 @@ número como spam.</span></div>
 <span class="boton">Enviar a Meta para aprobación</span> y confirma.</span></div>
 <div class="ojo"><b>Reglas del texto:</b> usa [nombre], [oferta] y [fecha] una vez cada uno y en ese orden; no empieces
 ni termines con uno de ellos. Siempre se agrega el pie «Responde STOP si no quieres recibir ofertas»; el
-botón «No recibir más» también, salvo que desmarques la casilla. Ya enviado no se puede editar: si hay que cambiarlo, crea otro con otro nombre.</div>
+botón «No recibir más» también, salvo que desmarques la casilla. Después de enviado se puede editar (ver abajo).</div>
 <div class="ojo"><b>Sobre el botón con enlace:</b> la dirección queda fija dentro del mensaje aprobado; si la página
-cambia de dirección, hay que crear otro mensaje. La página debe estar publicada y abrir bien cuando Meta la revise.
+cambia de dirección, edita el mensaje o crea otro. La página debe estar publicada y abrir bien cuando Meta la revise.
 WhatsApp no avisa quién pulsó el botón: para medir las visitas, usa las estadísticas de tu web.</div>
 <p>Meta suele responder en minutos u horas. Cuando el estado diga <b>«Aprobada: ya se puede usar»</b>, el mensaje aparece en
 <b>Nuevo envío → ¿Qué quieres decir?</b>. Si dice «Rechazada», se indica el motivo.</p>
+
+<h3>Ocultar, editar o eliminar un mensaje</h3>
+<p>Debajo de cada mensaje, en <b>Tus mensajes</b>, hay botones:</p>
+<table>
+<tr><th>Botón</th><th>Qué hace</th></tr>
+<tr><td><span class="boton">Ocultar</span></td><td>Lo quita de <b>Nuevo envío</b> para que no se elija por error. No cambia nada en Meta
+y se deshace con <span class="boton">Mostrar en Nuevo envío</span>. Sirve para todos los mensajes.</td></tr>
+<tr><td><span class="boton">Editar</span></td><td>Cambia el texto, el botón con enlace (ponerlo, cambiarlo o quitarlo) y el botón
+«No recibir más». Meta lo <b>vuelve a revisar</b>.</td></tr>
+<tr><td><span class="boton">Eliminar</span></td><td>Lo borra de la página <b>y de Meta</b>. No se puede deshacer.</td></tr>
+</table>
+<figure><img class="cap" src="img/17_editar_mensaje.png" alt="Editar un mensaje"><p class="pie">Editar un mensaje: el texto y los botones vienen llenos con lo que tiene hoy.</p></figure>
+<div class="paso"><b class="n">1</b><span>Pulsa <span class="boton">Editar</span> en el mensaje. Arriba aparece «Editar «nombre del mensaje»».</span></div>
+<div class="paso"><b class="n">2</b><span>Cambia el texto o los botones. Para quitar el botón con enlace, deja vacíos sus dos campos.
+Si el mensaje lleva flyer, elige un flyer de ejemplo para que Meta lo revise.</span></div>
+<div class="paso"><b class="n">3</b><span>Pulsa <span class="boton">Enviar el cambio a Meta</span> y confirma. Para no cambiar nada, pulsa <span class="boton">Cancelar</span>.</span></div>
+<div class="ojo" style="break-inside:avoid"><b>Reglas de Meta para editar y eliminar:</b>
+<ul>
+<li><b>Editar</b> solo aparece cuando Meta ya respondió (Aprobada o Rechazada). Mientras Meta revisa el cambio, ese mensaje
+<b>no se puede usar</b> para enviar.</li>
+<li>Un mensaje aprobado se puede editar más o menos <b>una vez al día</b> y hasta 10 veces al mes. El nombre y si lleva flyer no se pueden cambiar.</li>
+<li>Al <b>eliminar</b>, Meta no deja volver a usar ese nombre durante 30 días (la página elige otro solo si creas uno con el mismo nombre).</li>
+<li>No se puede editar ni eliminar un mensaje que usa un envío que todavía no termina.</li>
+<li>Los mensajes que vienen con el programa (por ejemplo «Una oferta») solo se pueden <b>ocultar</b>.</li>
+</ul></div>
 
 <h2>8. Flyers</h2>
 <p>El flyer es la imagen que va arriba del mensaje. Se maneja en <b>Nuevo envío → Elige el flyer</b>.</p>

@@ -309,6 +309,15 @@ class WhatsAppClient:
         """POST /{WABA_ID}/message_templates. La aprobación puede tardar hasta 24 h."""
         return self._request("POST", f"{self.base_url}/{self.waba_id}/message_templates", json=payload)
 
+    def editar_plantilla(self, plantilla_id: str, componentes: list) -> dict:
+        """Reemplaza TODOS los componentes. Meta solo lo permite con APPROVED, REJECTED o PAUSED, y la vuelve a
+        revisar. Una aprobada se puede editar pocas veces (según Meta, 1 vez al día y 10 en 30 días)."""
+        return self._request("POST", f"{self.base_url}/{plantilla_id}", json={"components": componentes})
+
+    def borrar_plantilla(self, nombre: str) -> dict:
+        """Borra la plantilla (todos sus idiomas). Ese nombre no se puede volver a usar durante 30 días."""
+        return self._request("DELETE", f"{self.base_url}/{self.waba_id}/message_templates", params={"name": nombre})
+
     def obtener_plantilla(self, nombre: str, idioma: Optional[str] = None) -> Optional[dict]:
         idioma = idioma or config.IDIOMA_PLANTILLA
         resp = self._request(

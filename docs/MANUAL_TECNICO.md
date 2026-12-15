@@ -86,7 +86,24 @@ Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plant
   sigue funcionando aunque haya un botón con enlace antes.
 - `templates.validar_enlace()` exige un texto de 25 caracteres como máximo y una dirección `https://` sin espacios.
 - Meta no informa los clics en un botón con enlace: se miden con las estadísticas de la web de destino.
-- Si la dirección cambia, hay que crear otra plantilla.
+- Si la dirección cambia, se edita la plantilla o se crea otra.
+
+### Ocultar, editar y eliminar mensajes
+
+| Acción | Ruta | Qué hace |
+|---|---|---|
+| Ocultar / mostrar | `POST /mensajes/ocultar` | Solo local: tabla `plantillas_ocultas`. El mensaje deja de ofrecerse en Nuevo envío. Sirve también para las plantillas del código. |
+| Editar | `GET /mensajes?editar=<nombre>`, `POST /mensajes/editar` | Solo mensajes de `plantillas_propias`. Envía `POST /{id_plantilla}` con todos los componentes (`templates.construir_componentes`). Si Meta falla, la definición en memoria vuelve a la anterior. |
+| Eliminar | `POST /mensajes/borrar` | Solo mensajes de `plantillas_propias`. `DELETE /{WABA_ID}/message_templates?name=…`, luego marca `eliminada = 1` (la fila se conserva). |
+
+Reglas de Meta que se respetan:
+
+- Solo se edita una plantilla en estado `APPROVED`, `REJECTED` o `PAUSED`. Con `PENDING`, la página pide esperar.
+- Meta revisa de nuevo la plantilla editada; mientras tanto no se puede usar. Una aprobada se edita como máximo 1 vez
+  cada 24 h y 10 veces cada 30 días. No se cambian el nombre ni la categoría; la página tampoco deja cambiar si lleva flyer.
+- Un nombre borrado no se puede reutilizar en 30 días. Por eso `crear_mensaje` evita también los nombres de filas con
+  `eliminada = 1`.
+- No se edita ni se borra un mensaje que usa una campaña sin terminar (`campanas_abiertas_con_plantilla`).
 
 ### Protecciones
 
@@ -109,7 +126,8 @@ Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plant
 | `campañas` | Nombre, plantilla, oferta, vigencia, flyer, lista y estado (BORRADOR, PROGRAMADA, EN_CURSO, DETENIDA, COMPLETADA). |
 | `envios` | Un registro por cliente y campaña: estado, `message_id_meta` y fechas de envío, entrega y lectura. |
 | `listas` | Clave y nombre visible de cada lista. |
-| `plantillas_propias` | Mensajes creados desde la página (sección Mensajes), con su botón con enlace opcional (`enlace_texto`, `enlace_url`) y si llevan el botón de baja (`con_baja`). Las columnas se agregan solas en bases antiguas. |
+| `plantillas_propias` | Mensajes creados desde la página (sección Mensajes), con su botón con enlace opcional (`enlace_texto`, `enlace_url`) y si llevan el botón de baja (`con_baja`). Los eliminados quedan con `eliminada = 1` y no se cargan. Las columnas se agregan solas en bases antiguas. |
+| `plantillas_ocultas` | Nombres de mensajes que no se ofrecen en Nuevo envío. |
 | `ajustes` | Clave → número: campaña autorizada, latidos, presupuesto, tipo de cambio, respaldo diario… |
 | `actividad` | Quién hizo qué en la página: fecha, usuario, texto e IP. Guarda las últimas 50 000 filas. |
 | `registro_envio` | Registro que muestra Progreso. Guarda las últimas 2000 filas. |
@@ -239,7 +257,7 @@ disponible.
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-- Son 150 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Son 153 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
 - Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
   también con 3.9.
 

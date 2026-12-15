@@ -539,6 +539,7 @@ def _mensajes(error: str | None = None, f: dict | None = None, codigo: int = 200
         estados = {e["plantilla"]: e for e in templates.estado_plantillas(WhatsAppClient())}
     except Exception as e:                        # sin conexión: se muestra igual lo que hay
         estados, error_meta = {}, f"No pude consultar Meta ({e}). Los estados no están actualizados."
+    ocultas = Database().plantillas_ocultas()
     for n, d in templates.PLANTILLAS.items():
         e = estados.get(n, {})
         texto, tono = ESTADO_META.get(e.get("estado"), (e.get("estado") or "Sin consultar", ""))
@@ -549,13 +550,140 @@ def _mensajes(error: str | None = None, f: dict | None = None, codigo: int = 200
                       "botones": list(d.botones) if d.titulo or n.endswith("_v2") else [],
                       "enlace": d.enlace,
                       "texto": templates.renderizar_body(n, list(templates.EJEMPLO_PROPIAS)),
-                      "propia": bool(d.titulo)})
+                      "propia": bool(d.titulo), "oculta": n in ocultas,
+                      "editable": bool(d.titulo) and e.get("estado") in EDITABLES})
     filas.sort(key=lambda x: (not x["propia"], x["titulo"].lower()))
     flyers = [p.name for p in sorted(config.CARPETA_FLYERS.glob("*"), key=lambda p: -p.stat().st_mtime)
               if p.suffix.lower() in config.FLYER_EXTENSIONES]
+    editando = None
+    nombre_ed = (f or {}).get("nombre") or request.args.get("editar", "")
+    if nombre_ed and templates.PLANTILLAS.get(nombre_ed) and templates.PLANTILLAS[nombre_ed].titulo:
+        d = templates.PLANTILLAS[nombre_ed]
+        editando = {"nombre": nombre_ed, "titulo": d.titulo, "imagen": d.imagen}
+        if not f:                                          # primera vez: el formulario con lo que tiene hoy
+            f = {"texto": templates.body_a_texto(d.body), "imagen": "si" if d.imagen else "no",
+                 "enlace_texto": d.enlace[0] if d.enlace else "", "enlace_url": d.enlace[1] if d.enlace else "",
+                 "baja": "si" if d.botones else "no"}
     return _pagina("mensajes.html", "/mensajes", filas=filas, error=error or error_meta, f=f or {}, flyers=flyers,
-                   pie=templates.FOOTER_TEXTO, sin_app_id=not config.APP_ID,
+                   pie=templates.FOOTER_TEXTO, sin_app_id=not config.APP_ID, editando=editando,
                    hecho=request.args.get("hecho")), codigo
+
+
+EDITABLES = ("APPROVED", "REJECTED", "PAUSED")          # Meta no deja editar las que están en revisión
+
+
+def _leer_mensaje(f: dict, con_imagen: bool) -> tuple:
+    """Valida el texto y los botones del formulario de Mensajes. Lanza PlantillaError."""
+    body = templates.texto_a_body(f["texto"])
+    enlace = templates.validar_enlace(f["enlace_texto"], f["enlace_url"])
+    flyer = config.CARPETA_FLYERS / Path(f["flyer"]).name if f["flyer"] else None
+    if con_imagen and (not flyer or not flyer.is_file()):
+        raise templates.PlantillaError("Elige un flyer de ejemplo: Meta lo pide para revisar el mensaje.")
+    if con_imagen and not config.APP_ID:
+        raise templates.PlantillaError(
+            "Para mensajes con flyer falta el número de tu app de Meta: agrega APP_ID en el archivo .env "
+            "(developers.facebook.com → tu app → Configuración → Básica → Identificador de la app).")
+    return body, enlace, flyer
+
+
+def _formulario_mensaje() -> dict:
+    f = {k: request.form.get(k, "").strip()
+         for k in ("titulo", "texto", "imagen", "flyer", "enlace_texto", "enlace_url", "nombre")}
+    f["baja"] = "si" if request.form.get("baja") else "no"         # casilla: sin marcar no llega
+    return f
+
+
+def _en_uso(db: Database, nombre: str) -> str:
+    abiertas = db.campanas_abiertas_con_plantilla(nombre)
+    if not abiertas:
+        return ""
+    return (f"Lo usa el envío «{abiertas[0]['nombre']}», que no ha terminado. Termínalo o cancela sus pendientes "
+            "en Historial y vuelve a intentarlo.")
+
+
+def _botones_texto(enlace: tuple, con_baja: bool) -> str:
+    return ((f", con el botón «{enlace[0]}» que abre {enlace[1]}" if enlace else "")
+            + ("" if con_baja else ", SIN el botón «No recibir más»"))
+
+
+@app.post("/mensajes/ocultar")
+def ocultar_mensaje():
+    nombre = request.form.get("nombre", "")
+    if nombre not in templates.PLANTILLAS:
+        abort(404)
+    ocultar = request.form.get("ocultar") == "si"
+    db = Database()
+    db.ocultar_plantilla(nombre, ocultar)
+    _anotar(db, f"{session['usuario']} {'ocultó' if ocultar else 'volvió a mostrar'} el mensaje «{_titulo(nombre)}» "
+                "en Nuevo envío.", progreso=False)
+    return redirect(url_for("mensajes", hecho="oculta" if ocultar else "visible") + "#tus-mensajes", 303)
+
+
+@app.post("/mensajes/borrar")
+def borrar_mensaje():
+    """Solo los creados desde la página. Se borra en Meta; el nombre no se vuelve a usar."""
+    nombre = request.form.get("nombre", "")
+    db = Database()
+    propia = db.plantilla_propia(nombre) or abort(404)
+    if (motivo := _en_uso(db, nombre)):
+        return _mensajes(f"No se puede eliminar «{propia['titulo']}». {motivo}", None, 409)
+    try:
+        config.validar(requiere_api=True)
+        cliente = WhatsAppClient()
+        try:
+            cliente.borrar_plantilla(nombre)
+        except ErrorMeta:
+            if cliente.obtener_plantilla(nombre) is not None:     # sigue en Meta: el error es real
+                raise
+    except (ErrorMeta, config.ConfigError) as e:
+        return _mensajes(f"Meta no dejó eliminar «{propia['titulo']}»: {e}", None, 400)
+    db.marcar_plantilla_eliminada(nombre)
+    templates.PLANTILLAS.pop(nombre, None)
+    config.PLANTILLAS_PERMITIDAS.discard(nombre)
+    _CACHE_PLANTILLAS.update(hasta=0.0)
+    _anotar(db, f"{session['usuario']} eliminó el mensaje «{propia['titulo']}» (también en Meta).", progreso=False)
+    return redirect(url_for("mensajes", hecho="eliminada") + "#tus-mensajes", 303)
+
+
+@app.post("/mensajes/editar")
+def editar_mensaje():
+    """Cambia el texto y los botones de un mensaje creado desde la página. Meta lo vuelve a revisar."""
+    f = _formulario_mensaje()
+    nombre = f["nombre"]
+    db = Database()
+    propia = db.plantilla_propia(nombre) or abort(404)
+    anterior = templates.PLANTILLAS[nombre]
+    con_baja = f["baja"] == "si"
+    try:
+        body, enlace, flyer = _leer_mensaje(f, anterior.imagen)
+        if (motivo := _en_uso(db, nombre)):
+            raise templates.PlantillaError(motivo)
+        config.validar(requiere_api=True, requiere_app_id=anterior.imagen)
+    except (templates.PlantillaError, config.ConfigError) as e:
+        return _mensajes(str(e), f, 400)
+    nueva = templates.registrar_propia(nombre, propia["titulo"], body, anterior.imagen, enlace, con_baja=con_baja)
+    problemas = templates.validar_definicion(nueva)
+    if not problemas:
+        try:
+            cliente = WhatsAppClient()
+            actual = cliente.obtener_plantilla(nombre)
+            if not actual:
+                raise templates.PlantillaError("Ese mensaje ya no está en Meta.")
+            if actual.get("status") not in EDITABLES:
+                raise templates.PlantillaError(
+                    "Meta todavía lo está revisando: espera a que diga «Aprobada» o «Rechazada» para editarlo.")
+            handle = cliente.obtener_handle_ejemplo(flyer) if anterior.imagen else ""
+            cliente.editar_plantilla(actual["id"], templates.construir_componentes(nombre, handle))
+        except (ErrorMeta, OSError, templates.PlantillaError) as e:
+            problemas = [f"Meta no aceptó el cambio: {e}" if isinstance(e, ErrorMeta) else str(e)]
+    if problemas:
+        templates.PLANTILLAS[nombre] = anterior                 # queda como estaba
+        return _mensajes("; ".join(problemas), f, 400)
+    db.actualizar_plantilla_propia(nombre, body, enlace, con_baja)
+    _CACHE_PLANTILLAS.update(hasta=0.0)
+    _anotar(db, f"{session['usuario']} editó el mensaje «{propia['titulo']}»{_botones_texto(enlace, con_baja)}. "
+                "Meta lo vuelve a revisar.", progreso=False)
+    return redirect(url_for("mensajes", hecho="editada") + "#tus-mensajes", 303)
 
 
 @app.get("/mensajes")
@@ -565,8 +693,8 @@ def mensajes():
 
 @app.post("/mensajes/crear")
 def crear_mensaje():
-    f = {k: request.form.get(k, "").strip() for k in ("titulo", "texto", "imagen", "flyer", "enlace_texto", "enlace_url")}
-    f["baja"] = "si" if request.form.get("baja") else "no"         # casilla: sin marcar no llega
+    f = _formulario_mensaje()
+    f["nombre"] = ""
     con_imagen, con_baja = f["imagen"] != "no", f["baja"] == "si"
     try:
         titulo = " ".join(f["titulo"].split())[:50]
@@ -574,20 +702,13 @@ def crear_mensaje():
             raise templates.PlantillaError("Ponle un nombre al mensaje (solo lo ves tú).")
         if any(_titulo(n).lower() == titulo.lower() for n in templates.PLANTILLAS):
             raise templates.PlantillaError(f"Ya tienes un mensaje llamado «{titulo}». Usa otro nombre.")
-        body = templates.texto_a_body(f["texto"])
-        enlace = templates.validar_enlace(f["enlace_texto"], f["enlace_url"])
-        flyer = config.CARPETA_FLYERS / Path(f["flyer"]).name if f["flyer"] else None
-        if con_imagen and (not flyer or not flyer.is_file()):
-            raise templates.PlantillaError("Elige un flyer de ejemplo: Meta lo pide para revisar el mensaje.")
-        if con_imagen and not config.APP_ID:
-            raise templates.PlantillaError(
-                "Para mensajes con flyer falta el número de tu app de Meta: agrega APP_ID en el archivo .env "
-                "(developers.facebook.com → tu app → Configuración → Básica → Identificador de la app).")
+        body, enlace, flyer = _leer_mensaje(f, con_imagen)
         config.validar(requiere_api=True, requiere_app_id=con_imagen)
     except (templates.PlantillaError, config.ConfigError) as e:
         return _mensajes(str(e), f, 400)
     db = Database()
-    nombre = templates.nombre_para_meta(titulo, set(templates.PLANTILLAS))
+    usados = set(templates.PLANTILLAS) | {p["nombre"] for p in db.plantillas_propias(incluir_eliminadas=True)}
+    nombre = templates.nombre_para_meta(titulo, usados)          # un nombre borrado en Meta queda bloqueado 30 días
     d = templates.registrar_propia(nombre, titulo, body, con_imagen, enlace, con_baja=con_baja)
     problemas = templates.validar_definicion(d)
     resultado = None
@@ -605,8 +726,7 @@ def crear_mensaje():
         return _mensajes(detalle, f, 400)
     db.guardar_plantilla_propia(nombre, titulo, body, con_imagen, session["usuario"], enlace, con_baja=con_baja)
     _anotar(db, f"{session['usuario']} envió a Meta el mensaje «{titulo}» para aprobación"
-                + (f", con el botón «{enlace[0]}» que abre {enlace[1]}" if enlace else "")
-                + ("" if con_baja else ", SIN el botón «No recibir más»") + ".")
+                + _botones_texto(enlace, con_baja) + ".")
     log.warning("Plantilla %s creada en Meta por %s", nombre, session["usuario"])
     _CACHE_PLANTILLAS.update(hasta=0.0)
     return redirect(url_for("mensajes", hecho="creada"), 303)
@@ -640,7 +760,10 @@ def _inicio(f: dict, error: str | None = None):
                                    "oferta": c["oferta"], "vigencia": c["vigencia"]}})
     meta = _plantillas_meta()
     textos, sin_aprobar = {}, []
+    ocultas = db.plantillas_ocultas()
     for n, d in templates.PLANTILLAS.items():
+        if n in ocultas and n != f.get("plantilla"):       # oculto en Mensajes (salvo si ya estaba elegido)
+            continue
         if meta is None:              # sin conexión con Meta: se muestran todas; el plan lo revisará
             textos[n] = {"texto": d.body, "pie": "", "botones": [], "imagen": _usa_flyer(n)}
         elif meta.get(n):

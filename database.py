@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS plantillas_propias (
     enlace_texto    TEXT,
     enlace_url      TEXT,
     con_baja        INTEGER NOT NULL DEFAULT 1,
+    eliminada       INTEGER NOT NULL DEFAULT 0,   -- borrada en Meta: su nombre no se vuelve a usar
     creada_por      TEXT,
     fecha_creacion  TEXT NOT NULL
 );
@@ -123,6 +124,11 @@ CREATE TABLE IF NOT EXISTS ajustes (
 );
 
 -- Lo que el enviador va contando, para que cualquier PC lo vea en Progreso
+-- Mensajes que no se ofrecen en «Nuevo envío» (siguen en Meta; se pueden volver a mostrar).
+CREATE TABLE IF NOT EXISTS plantillas_ocultas (
+    nombre  TEXT PRIMARY KEY
+);
+
 -- Quién hizo qué en la página (Mi cuenta > Actividad).
 CREATE TABLE IF NOT EXISTS actividad (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -206,14 +212,15 @@ class Database:
             c.executescript(SCHEMA)
             columnas = {f[1] for f in c.execute("PRAGMA table_info(plantillas_propias)")}
             for col, tipo in (("enlace_texto", "TEXT"), ("enlace_url", "TEXT"),       # bases antiguas
-                              ("con_baja", "INTEGER NOT NULL DEFAULT 1")):
+                              ("con_baja", "INTEGER NOT NULL DEFAULT 1"),
+                              ("eliminada", "INTEGER NOT NULL DEFAULT 0")):
                 if col not in columnas:
                     c.execute(f"ALTER TABLE plantillas_propias ADD COLUMN {col} {tipo}")
             for clave, nombre in LISTAS_INICIALES.items():
                 c.execute("INSERT OR IGNORE INTO listas (clave, nombre, fecha_creacion) VALUES (?, ?, ?)",
                           (clave, nombre, self._ahora()))
             claves = {f[0] for f in c.execute("SELECT clave FROM listas")}
-            propias = [dict(f) for f in c.execute("SELECT * FROM plantillas_propias")]
+            propias = [dict(f) for f in c.execute("SELECT * FROM plantillas_propias WHERE eliminada = 0")]
         SEGMENTOS_VALIDOS.clear()
         SEGMENTOS_VALIDOS.update(claves)
         if propias:
@@ -232,8 +239,38 @@ class Database:
                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                       (nombre, titulo, body, int(con_imagen), texto, url, int(con_baja), quien, self._ahora()))
 
-    def plantillas_propias(self) -> list[dict]:
-        return self.consultar("SELECT * FROM plantillas_propias ORDER BY fecha_creacion DESC")
+    def plantillas_propias(self, incluir_eliminadas: bool = False) -> list[dict]:
+        return self.consultar("SELECT * FROM plantillas_propias WHERE ? OR eliminada = 0 ORDER BY fecha_creacion DESC",
+                              (int(incluir_eliminadas),))
+
+    def plantilla_propia(self, nombre: str) -> Optional[dict]:
+        filas = self.consultar("SELECT * FROM plantillas_propias WHERE nombre = ? AND eliminada = 0", (nombre,))
+        return filas[0] if filas else None
+
+    def actualizar_plantilla_propia(self, nombre: str, body: str, enlace: tuple, con_baja: bool) -> None:
+        texto, url = enlace if enlace else (None, None)
+        with self._conexion() as c:
+            c.execute("UPDATE plantillas_propias SET body = ?, enlace_texto = ?, enlace_url = ?, con_baja = ? "
+                      "WHERE nombre = ?", (body, texto, url, int(con_baja), nombre))
+
+    def marcar_plantilla_eliminada(self, nombre: str) -> None:
+        with self._conexion() as c:
+            c.execute("UPDATE plantillas_propias SET eliminada = 1 WHERE nombre = ?", (nombre,))
+            c.execute("DELETE FROM plantillas_ocultas WHERE nombre = ?", (nombre,))
+
+    def plantillas_ocultas(self) -> set:
+        return {f["nombre"] for f in self.consultar("SELECT nombre FROM plantillas_ocultas")}
+
+    def ocultar_plantilla(self, nombre: str, ocultar: bool = True) -> None:
+        with self._conexion() as c:
+            if ocultar:
+                c.execute("INSERT OR IGNORE INTO plantillas_ocultas (nombre) VALUES (?)", (nombre,))
+            else:
+                c.execute("DELETE FROM plantillas_ocultas WHERE nombre = ?", (nombre,))
+
+    def campanas_abiertas_con_plantilla(self, nombre: str) -> list[dict]:
+        return self.consultar("""SELECT id, nombre FROM "campañas" WHERE plantilla = ? AND estado != 'COMPLETADA'""",
+                              (nombre,))
 
     # ------------------------------------------------------------------ listas
     def listas(self) -> list[dict]:

@@ -454,15 +454,25 @@ class TestMensajes(Base):
             templates.PLANTILLAS.clear(); templates.PLANTILLAS.update(antes[0])
             config.PLANTILLAS_PERMITIDAS.clear(); config.PLANTILLAS_PERMITIDAS.update(antes[1])
         self.addCleanup(restaurar)
-        self.creadas = []
-        creadas = self.creadas
+        self.creadas, self.editadas, self.borradas = [], [], []
+        self.estado_meta = "PENDING"
+        creadas, editadas, borradas, prueba = self.creadas, self.editadas, self.borradas, self
 
         class ClienteMeta(ClienteFalso):
             app_id = "1"
 
             def obtener_plantilla(self, nombre):
-                return {"status": "PENDING", "category": "MARKETING", "language": "es"} \
-                    if nombre in [c["name"] for c in creadas] else None
+                vivas = [c["name"] for c in creadas if c["name"] not in borradas]
+                return {"id": "ID_" + nombre, "status": prueba.estado_meta, "category": "MARKETING",
+                        "language": "es"} if nombre in vivas else None
+
+            def editar_plantilla(self, plantilla_id, componentes):
+                editadas.append((plantilla_id, componentes))
+                return {"success": True}
+
+            def borrar_plantilla(self, nombre):
+                borradas.append(nombre)
+                return {"success": True}
 
             def obtener_handle_ejemplo(self, ruta):
                 return "HANDLE"
@@ -579,6 +589,78 @@ class TestMensajes(Base):
         self.db.actualizar_estado_campana(cid, "COMPLETADA")
         self.assertEqual(self.web.post("/flyers/borrar", data={"token": self.TOKEN, "nombre": "f.jpg"}).status_code, 200)
         self.assertIn("Eliminar", self.web.get("/").get_data(as_text=True)) if list(config.CARPETA_FLYERS.iterdir()) else None
+
+    def test_ocultar_y_volver_a_mostrar(self):
+        self.assertIn("plantilla_oferta_gusanito", self.web.get("/").get_data(as_text=True))
+        r = self.web.post("/mensajes/ocultar", data={"token": self.TOKEN, "nombre": "plantilla_oferta_gusanito",
+                                                     "ocultar": "si"})
+        self.assertEqual(r.status_code, 303)
+        self.assertNotIn('value="plantilla_oferta_gusanito"', self.web.get("/").get_data(as_text=True))
+        self.assertIn("Oculto en Nuevo envío", self.web.get("/mensajes").get_data(as_text=True))
+        self.assertIn("ocultó el mensaje", self.db.leer_actividad()[0]["texto"])
+        self.web.post("/mensajes/ocultar", data={"token": self.TOKEN, "nombre": "plantilla_oferta_gusanito",
+                                                 "ocultar": "no"})
+        self.assertIn('value="plantilla_oferta_gusanito"', self.web.get("/").get_data(as_text=True))
+        self.assertEqual(self.web.post("/mensajes/ocultar", data={"token": self.TOKEN, "nombre": "no_existe",
+                                                                  "ocultar": "si"}).status_code, 404)
+
+    def test_eliminar_un_mensaje_propio(self):
+        self.web.post("/mensajes/crear", data=self.datos)
+        nombre = "gusanito_fin_de_semana"
+        # los que vienen con el programa no se eliminan
+        self.assertEqual(self.web.post("/mensajes/borrar", data={"token": self.TOKEN,
+                                                                 "nombre": "plantilla_oferta_gusanito"}).status_code, 404)
+        cid = self.db.crear_campana("c", nombre, "2x1", "hoy")
+        r = self.web.post("/mensajes/borrar", data={"token": self.TOKEN, "nombre": nombre})
+        self.assertEqual(r.status_code, 409)                      # lo usa un envío sin terminar
+        self.assertEqual(self.borradas, [])
+        self.db.actualizar_estado_campana(cid, "COMPLETADA")
+        self.assertEqual(self.web.post("/mensajes/borrar", data={"token": self.TOKEN, "nombre": nombre}).status_code, 303)
+        self.assertEqual(self.borradas, [nombre])
+        self.assertNotIn(nombre, templates.PLANTILLAS)
+        self.assertNotIn(nombre, config.PLANTILLAS_PERMITIDAS)
+        Database()                                                # otro proceso no lo vuelve a cargar
+        self.assertNotIn(nombre, templates.PLANTILLAS)
+        self.assertIn("eliminó el mensaje", self.db.leer_actividad()[0]["texto"])
+        # el nombre queda bloqueado en Meta: uno nuevo con el mismo título usa otro
+        self.web.post("/mensajes/crear", data=self.datos)
+        self.assertNotEqual(self.creadas[-1]["name"], nombre)
+
+    def test_editar_un_mensaje_cambia_texto_y_botones(self):
+        self.web.post("/mensajes/crear", data=self.datos)
+        nombre = "gusanito_fin_de_semana"
+        pagina = self.web.get(f"/mensajes?editar={nombre}").get_data(as_text=True)
+        self.assertIn("Editar «Fin de semana»", pagina)
+        self.assertIn("Hola [nombre] 🐛 este fin de semana", pagina)        # el texto actual, con [nombre]
+        cambio = {"token": self.TOKEN, "nombre": nombre, "flyer": "f.jpg",
+                  "texto": "Hola [nombre] 🐛 vuelve el sorteo de Gusanito Lector con [oferta], "
+                           "participa hasta [fecha]. ¡Suerte!",
+                  "enlace_texto": "Participar", "enlace_url": "https://gusanitolector.pe/sorteo/"}  # sin baja
+        r = self.web.post("/mensajes/editar", data=cambio)
+        self.assertEqual(r.status_code, 400)                      # Meta aún lo revisa
+        self.assertIn("todavía lo está revisando", r.get_data(as_text=True))
+        self.assertEqual(templates.PLANTILLAS[nombre].enlace, ())  # quedó como estaba
+        self.estado_meta = "APPROVED"
+        self.assertEqual(self.web.post("/mensajes/editar", data=cambio).status_code, 303)
+        plantilla_id, componentes = self.editadas[0]
+        self.assertEqual(plantilla_id, "ID_" + nombre)
+        self.assertEqual([c["type"] for c in componentes], ["HEADER", "BODY", "FOOTER", "BUTTONS"])
+        self.assertEqual(componentes[-1]["buttons"], [{"type": "URL", "text": "Participar",
+                                                       "url": "https://gusanitolector.pe/sorteo/"}])
+        self.assertEqual(componentes[0]["example"]["header_handle"], ["HANDLE"])
+        fila = self.db.plantilla_propia(nombre)
+        self.assertEqual((fila["enlace_texto"], fila["con_baja"]), ("Participar", 0))
+        templates.PLANTILLAS.pop(nombre)
+        Database()                                                # recargado con el cambio
+        self.assertIn("vuelve el sorteo", templates.renderizar_body(nombre, ["A", "B", "C"]))
+        self.assertEqual(templates.PLANTILLAS[nombre].botones, ())
+        self.assertIn("editó el mensaje «Fin de semana»", self.db.leer_actividad()[0]["texto"])
+        # volver a poner la baja y quitar el enlace
+        self.web.post("/mensajes/editar", data={**cambio, "enlace_texto": "", "enlace_url": "", "baja": "si"})
+        self.assertEqual(self.editadas[1][1][-1]["buttons"], [{"type": "QUICK_REPLY", "text": "No recibir más"}])
+        # los del programa no se editan
+        self.assertEqual(self.web.post("/mensajes/editar", data={**cambio, "nombre": "plantilla_oferta_gusanito"}
+                                       ).status_code, 404)
 
     def test_sin_app_id_avisa_que_hacer(self):
         with mock.patch.object(config, "APP_ID", ""):

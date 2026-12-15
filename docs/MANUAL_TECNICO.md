@@ -90,6 +90,8 @@ Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plant
 
 ### Corregir filas al importar
 
+- `importer.sin_invisibles()` quita los caracteres Unicode de formato (categoría Cf, como U+202A o U+200E) de todas
+  las celdas. Aparecen al copiar números desde WhatsApp.
 - `importer.importar(..., correcciones=)` recibe `{fila: {nombre, telefono, opt_in}}` y lo aplica sobre lo leído del
   archivo antes de validar. El Excel original no se modifica.
 - `ResultadoImport.revisar` lista las filas para corregir: celular u opt_in rechazados, nombres dudosos
@@ -266,7 +268,7 @@ disponible.
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-- Son 154 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Son 156 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
 - Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
   también con 3.9.
 

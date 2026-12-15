@@ -17,16 +17,18 @@ busca en el WhatsApp del negocio quién escribió «STOP» a esta hora y dalo de
 {% if r.aplicado %}<div><a class="btn" href="/">Crear un envío</a></div>
 {% else %}<form method="post" class="columna" id="corregir"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="revision" value="{{ revision }}"><input type="hidden" name="lista" value="{{ lista }}">
 {% if r.revisar %}<h3>Revisa estas {{ r.revisar|length }} filas antes de guardar</h3>
+{% if r.opt_in_vacios and r.opt_in_vacios == r.unicos_validos %}<p class="aviso">La columna <b>opt_in</b> está vacía en todas las filas del Excel.
+Si todas estas personas aceptaron recibir promociones, usa «Poner SI en los opt_in vacíos». Si no, pon SI solo a quienes aceptaron.</p>{% endif %}
 <p class="suave chico">Corrígelas aquí mismo, sin tocar el Excel. Si no sabes el nombre, <b>déjalo vacío</b>: el mensaje dirá «Hola 👋». «Cliente» y parecidos también saludan «Hola 👋».
 En <b>opt_in</b> pon <b>SI</b> solo si la persona aceptó recibir promociones.</p>
 <div class="tabla corregir"><table><tr><th>Fila</th><th>Nombre</th><th>Celular</th><th>opt_in</th><th>Saludo</th><th>Qué revisar</th></tr>
 {% for x in r.revisar[:300] %}<tr><td class="num">{{ x.fila }}</td>
-<td><input type="text" name="c-{{ x.fila }}-nombre" value="{{ x.nombre }}" maxlength="80" aria-label="Nombre de la fila {{ x.fila }}" class="{{ 'marcar' if x.campo == 'nombre' }}"></td>
-<td><input type="text" name="c-{{ x.fila }}-telefono" value="{{ x.telefono }}" maxlength="30" inputmode="tel" aria-label="Celular de la fila {{ x.fila }}" class="num {{ 'marcar' if x.campo == 'telefono' }}"></td>
-<td><select name="c-{{ x.fila }}-opt_in" aria-label="opt_in de la fila {{ x.fila }}" class="{{ 'marcar' if x.campo == 'opt_in' }}">
+<td><input type="text" name="c-{{ x.fila }}-nombre" value="{{ x.nombre }}" maxlength="80" aria-label="Nombre de la fila {{ x.fila }}" class="{{ 'marcar' if 'nombre' in x.campos }}"></td>
+<td><input type="text" name="c-{{ x.fila }}-telefono" value="{{ x.telefono }}" maxlength="30" inputmode="tel" aria-label="Celular de la fila {{ x.fila }}" class="num {{ 'marcar' if 'telefono' in x.campos }}"></td>
+<td><select name="c-{{ x.fila }}-opt_in" aria-label="opt_in de la fila {{ x.fila }}" class="{{ 'marcar' if 'opt_in' in x.campos }}">
 <option value="SI" {% if x.opt_in == 'SI' %}selected{% endif %}>SI</option><option value="NO" {% if x.opt_in == 'NO' %}selected{% endif %}>NO</option>
 <option value="" {% if x.opt_in == '' %}selected{% endif %}>vacío</option>{% if x.opt_in not in ('SI', 'NO', '') %}<option value="{{ x.opt_in }}" selected>{{ x.opt_in }}</option>{% endif %}</select></td>
-<td class="saludo">Hola <b>{{ x.saludo }}</b></td><td class="chico">{{ x.motivo }}</td></tr>{% endfor %}</table></div>
+<td class="saludo">Hola <b>{{ x.saludo }}</b></td><td class="chico">{% for m in x.motivos %}<span class="motivo" data-campo="{{ m.campo }}">{{ m.texto }}</span>{% endfor %}</td></tr>{% endfor %}</table></div>
 {% if r.revisar|length > 300 %}<p class="aviso chico">Se muestran las primeras 300. Corrige estas, pulsa «Revisar otra vez» y aparecerán las siguientes.</p>{% endif %}
 <div class="fila"><button type="button" class="btn sec chico" id="todos-si">Poner SI en los opt_in vacíos</button></div>
 {% if r.log_filas %}<details><summary class="chico">Ver el detalle de todas las filas ({{ r.log_filas|length }})</summary><div class="tabla"><table><tr><th>Fila</th><th>Nombre</th><th>Celular</th><th>Qué pasó</th></tr>
@@ -90,12 +92,19 @@ if (cf) {
     e.target.closest('tr').querySelector('.saludo b').textContent =
       generico || p.length < 2 ? '👋' : p[0].toUpperCase() + p.slice(1).toLowerCase();
   });
+  cf.addEventListener('change', e => {               // al corregir, el aviso de esa casilla lo dice
+    const m = e.target.name && e.target.name.match(/^c-\d+-(nombre|telefono|opt_in)$/);
+    if (!m) return;
+    const aviso = e.target.closest('tr').querySelector(`.motivo[data-campo="${m[1]}"]`);
+    if (aviso) { aviso.textContent = '✓ Corregido: se revisa al pulsar «Revisar otra vez» o al guardar.'; aviso.classList.add('ok'); }
+    e.target.classList.remove('marcar');
+  });
   const todos = document.getElementById('todos-si');
   if (todos) todos.addEventListener('click', async () => {
     const vacios = [...cf.querySelectorAll('select[name$="-opt_in"]')].filter(s => s.value === '');
     if (!vacios.length) return avisar('No hay opt_in vacíos en esta tabla.');
     if (await preguntar(`Vas a poner SI a ${vacios.length} personas. Hazlo solo si TODAS aceptaron recibir promociones de Gusanito Lector.`,
-                        {si: 'Sí, todas aceptaron'})) vacios.forEach(s => s.value = 'SI');
+                        {si: 'Sí, todas aceptaron'})) vacios.forEach(s => { s.value = 'SI'; s.dispatchEvent(new Event('change', {bubbles: true})); });
   });
 }
 if (b) b.addEventListener('input', () => { const q = b.value.trim().toLowerCase();

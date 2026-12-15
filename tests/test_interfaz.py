@@ -186,6 +186,16 @@ class TestInterfaz(Base):
         self.assertIn("ya no está disponible", self.web.post("/importar", data=datos).get_data(as_text=True))
         self.assertEqual(list((config.CARPETA_DATOS / "revisiones").iterdir()), [])     # no quedan copias
 
+    def test_opt_in_vacio_en_todo_el_excel_y_dos_avisos_en_una_fila(self):
+        csv = io.BytesIO("nombre,telefono,opt_in\nYaki,969900909,\nCliente,\u202a962 349 990\u202c,\n".encode())
+        texto = self.web.post("/importar", data={"token": self.TOKEN, "accion": "validar", "lista": "profesores",
+                                                 "archivo": (csv, "c.csv")}).get_data(as_text=True)
+        self.assertIn("está vacía en todas las filas", texto)
+        self.assertIn("2</b><span>Correctos", texto)                        # el celular copiado de WhatsApp entra
+        fila3 = texto[texto.index('name="c-3-nombre"'):texto.index('</tr>', texto.index('name="c-3-nombre"'))]
+        self.assertIn("No se usará como nombre", fila3)
+        self.assertIn("opt_in vacío", fila3)
+
     def test_corregir_filas_antes_de_guardar(self):
         csv = io.BytesIO(("nombre,telefono,opt_in\nEva,987654321,SI\nCliente,912345678,SI\n"
                           "G.Godiño cliente malraux,923456789,SI\nLuis,12,SI\nAna,934567890,\n"
@@ -193,6 +203,7 @@ class TestInterfaz(Base):
         texto = self.web.post("/importar", data={"token": self.TOKEN, "accion": "validar", "lista": "profesores",
                                                  "archivo": (csv, "c.csv")}).get_data(as_text=True)
         self.assertIn("Revisa estas 5 filas", texto)                         # Eva está bien
+        self.assertIn("opt_in vacío", texto)
         for fila in (3, 4, 5, 6, 7):
             self.assertIn(f'name="c-{fila}-nombre"', texto)
         self.assertNotIn('name="c-2-nombre"', texto)

@@ -53,6 +53,14 @@ class TestNormalizarTelefono(unittest.TestCase):
                 self.assertEqual(ctx.exception.motivo, motivo)
 
 
+class TestCopiadoDeWhatsApp(unittest.TestCase):
+    def test_caracteres_invisibles_no_rechazan_el_celular(self):
+        for entrada in ("\u202a962 349 990\u202c", "\u200e+51 962 349 990", "962\u00a0349\u00a0990",
+                        "\ufeff962349990", "962\u200b349990"):
+            with self.subTest(entrada=repr(entrada)):
+                self.assertEqual(normalizar_telefono(entrada), "+51962349990")
+
+
 class TestOptIn(unittest.TestCase):
     def test_valores_afirmativos(self):
         for valor in ("TRUE", "true", "1", "SI", "Sí", "si", "yes", "x"):

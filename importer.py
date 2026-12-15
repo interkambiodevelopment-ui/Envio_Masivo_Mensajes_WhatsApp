@@ -72,6 +72,12 @@ def quitar_tildes(texto: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn")
 
 
+def sin_invisibles(texto: str) -> str:
+    """Quita caracteres invisibles (marcas de dirección, espacios de ancho cero…) que vienen al copiar desde
+    WhatsApp o una web. Con ellos, un celular bueno parecía tener símbolos y se rechazaba."""
+    return "".join(c for c in str(texto) if unicodedata.category(c) != "Cf")
+
+
 def _arreglar_excel(texto: str) -> str:
     """'987654321.0' -> '987654321' | '9.87654321E+8' -> '987654321' (solo si no perdió dígitos)."""
     t = texto.strip()
@@ -94,7 +100,7 @@ def normalizar_telefono(valor) -> str:
     """Devuelve '+51XXXXXXXXX' o lanza TelefonoInvalido(motivo)."""
     if valor is None or str(valor).strip() == "":
         raise TelefonoInvalido("VACIO")
-    texto = _arreglar_excel(str(valor))
+    texto = _arreglar_excel(sin_invisibles(valor))
     if re.search(r"[^\d\s+\-().]", texto):
         raise TelefonoInvalido("CARACTERES_INVALIDOS", texto)
     digitos = re.sub(r"\D", "", texto)
@@ -296,7 +302,7 @@ def leer_filas(ruta) -> list[dict]:
         if mapa is None:
             mapa = _mapear_encabezados(fila)
             continue
-        registro = {canon: (str(fila[i]).strip() if i < len(fila) else "") for canon, i in mapa.items()}
+        registro = {canon: (sin_invisibles(fila[i]).strip() if i < len(fila) else "") for canon, i in mapa.items()}
         registro["_fila"] = numero
         registros.append(registro)
     if mapa is None:
@@ -381,6 +387,7 @@ class ResultadoImport:
     log_filas: list = field(default_factory=list)
     revisar: list = field(default_factory=list)       # filas para corregir en la página antes de guardar
     corregidas: int = 0
+    opt_in_vacios: int = 0
 
 
 def _clave_texto(texto) -> str:
@@ -417,7 +424,8 @@ def _anotar(res: ResultadoImport, tipo: str, fila: dict, motivo: str, detalle: s
     })
 
 
-def _para_revisar(res: ResultadoImport, fila: dict, motivo: str, campo: str) -> None:
+def _para_revisar(res: ResultadoImport, fila: dict, motivos: list) -> None:
+    """motivos: [(campo, texto)]; campo es nombre, telefono u opt_in (se resalta esa casilla)."""
     import templates
     nombre = limpiar_nombre(fila.get("nombre"))
     opt_in = str(fila.get("opt_in") or "").strip()
@@ -426,7 +434,8 @@ def _para_revisar(res: ResultadoImport, fila: dict, motivo: str, campo: str) -> 
     except ValueError:
         pass                                              # se muestra tal cual para que lo cambien
     res.revisar.append({"fila": fila.get("_fila", ""), "nombre": nombre, "telefono": str(fila.get("telefono") or ""),
-                        "opt_in": opt_in, "motivo": motivo, "campo": campo,
+                        "opt_in": opt_in, "motivos": [{"campo": c, "texto": t} for c, t in motivos],
+                        "campos": [c for c, _ in motivos],
                         "saludo": templates.nombre_para_saludo(nombre)})
 
 
@@ -467,7 +476,7 @@ def importar(ruta, db: Optional[Database] = None, aplicar: bool = True,
             res.rechazados += 1
             _anotar(res, "RECHAZADO", fila, error.motivo,
                     MOTIVOS_TELEFONO.get(error.motivo, "") + (f" [{error.detalle}]" if error.detalle else ""))
-            _para_revisar(res, fila, MOTIVOS_TELEFONO.get(error.motivo, "Celular no válido."), "telefono")
+            _para_revisar(res, fila, [("telefono", MOTIVOS_TELEFONO.get(error.motivo, "Celular no válido."))])
             continue
         # 2) opt_in
         try:
@@ -475,7 +484,7 @@ def importar(ruta, db: Optional[Database] = None, aplicar: bool = True,
         except ValueError as error:
             res.rechazados += 1
             _anotar(res, "RECHAZADO", fila, "OPT_IN_INVALIDO", str(error))
-            _para_revisar(res, fila, f"En opt_in dice «{fila.get('opt_in')}»: elige SI o NO.", "opt_in")
+            _para_revisar(res, fila, [("opt_in", f"En opt_in dice «{fila.get('opt_in')}»: elige SI o NO.")])
             continue
         # 3) lista: la elegida en la página manda (una columna de lista en un Excel viejo se ignora).
         #    Sin lista elegida (línea de comandos) se usa la columna; una lista que no existe NO rechaza
@@ -509,11 +518,12 @@ def importar(ruta, db: Optional[Database] = None, aplicar: bool = True,
             _anotar(res, "DUPLICADO", fila, "DUPLICADO_EN_ARCHIVO", detalle)
             continue
 
-        motivo_nombre = revisar_nombre(nombre)
-        if motivo_nombre:
-            _para_revisar(res, fila, motivo_nombre, "nombre")
-        elif not str(fila.get("opt_in") or "").strip():
-            _para_revisar(res, fila, "opt_in vacío: se guarda pero no recibirá mensajes.", "opt_in")
+        motivos = [("nombre", m)] if (m := revisar_nombre(nombre)) else []
+        if not str(fila.get("opt_in") or "").strip():
+            res.opt_in_vacios += 1
+            motivos.append(("opt_in", "opt_in vacío: se guarda pero no recibirá mensajes."))
+        if motivos:
+            _para_revisar(res, fila, motivos)
         validos[telefono] = {"fila": fila["_fila"], "nombre": nombre, "opt_in": opt_in,
                              "segmentos": segmentos, "fecha": fecha}
 

@@ -1,0 +1,3 @@
+nombre,telefono,opt_in,fecha_optin,segmento
+María Ejemplo,900000001,TRUE,2026-10-18,padres_compraron
+Carlos Ejemplo,900000002,FALSE,,clientes_nuevos

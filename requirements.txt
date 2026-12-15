@@ -1,0 +1,6 @@
+requests>=2.31
+python-dotenv>=1.0
+tzdata>=2024.1
+flask>=3.0
+waitress>=3.0
+openpyxl>=3.1

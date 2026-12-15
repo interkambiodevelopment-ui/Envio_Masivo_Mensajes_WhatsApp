@@ -1,0 +1,23 @@
+# Secretos
+.env
+
+# Datos de clientes (teléfonos)
+*.db
+*.db-wal
+*.db-shm
+backups/
+logs/
+datos/
+clientes*.csv
+clientes*.xlsx
+!clientes_ejemplo.csv
+# Tiene teléfonos reales y envía sin pasar por el Guardián
+forzar_prueba.py
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Paquete para subir al hosting (puede llevar la base de clientes)
+gusanito_para_hosting.zip

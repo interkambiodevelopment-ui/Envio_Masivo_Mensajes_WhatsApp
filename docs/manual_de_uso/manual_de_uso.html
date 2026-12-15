@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Manual de uso · Envíos por WhatsApp de Gusanito Lector</title>
+<style>
+@page{size:A4;margin:16mm 15mm 18mm}
+*{box-sizing:border-box}
+body{font:11pt/1.55 "Segoe UI",system-ui,sans-serif;color:#17301f;margin:0}
+h1{font-size:26pt;margin:0 0 6px;color:#155c2b;line-height:1.15}
+h2{font-size:17pt;color:#155c2b;margin:0 0 10px;padding-bottom:6px;border-bottom:3px solid #e4f3e8;break-before:page}
+h3{font-size:12.5pt;margin:18px 0 6px}
+p,li{margin:0 0 7px} ul,ol{padding-left:22px;margin:0 0 10px}
+.portada{height:250mm;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.portada .sub{font-size:14pt;color:#5a6b5f}
+.portada .caja{margin-top:30px;border:1px solid #d5dfd7;border-radius:10px;padding:16px 20px;font-size:11pt}
+figure{margin:8px 0 14px;break-inside:avoid}
+img.cap{display:block;max-width:100%;max-height:205mm;width:auto;margin-left:auto;margin-right:auto;border:1px solid #c8d3cb;border-radius:8px;margin:8px 0 4px;box-shadow:0 2px 8px #0d1f1314}
+img.media{width:78%;max-width:78%;margin-left:auto;margin-right:auto}
+.recorte{width:78%;height:62mm;object-fit:cover;object-position:top}
+.pie{font-size:9pt;color:#5a6b5f;margin:4px 0 0;text-align:center}
+.paso{display:flex;gap:10px;margin:14px 0 6px;align-items:baseline}
+.paso b.n{flex:none;width:24px;height:24px;border-radius:50%;background:#1d7a3a;color:#fff;display:grid;place-items:center;font-size:10pt}
+.ojo{background:#fff3d6;border-left:4px solid #b7791f;padding:9px 12px;border-radius:6px;margin:10px 0}
+.bien{background:#e4f3e8;border-left:4px solid #1d7a3a;padding:9px 12px;border-radius:6px;margin:10px 0}
+.mal{background:#fdeceb;border-left:4px solid #b3261e;padding:9px 12px;border-radius:6px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0 12px;font-size:10pt}
+th,td{border-bottom:1px solid #d5dfd7;padding:6px 8px;text-align:left;vertical-align:top} th{background:#f3f7f4}
+code,.boton{font-family:inherit;background:#f3f7f4;border:1px solid #d5dfd7;border-radius:5px;padding:0 5px;white-space:nowrap}
+.indice li{margin-bottom:3px}
+.evitar{break-inside:avoid}
+</style></head><body>
+
+<section class="portada">
+<h1>Manual de uso</h1>
+<div class="sub">Envíos de ofertas por WhatsApp · Gusanito Lector</div>
+<p>Este manual explica, paso a paso y con imágenes, cómo cargar clientes, preparar una oferta, enviarla y revisar
+cuánto se gastó. No hace falta saber de computadoras: todo se hace desde una página web.</p>
+<div class="caja">
+<p><b>Dirección de la página:</b> https://envios.agentedepaz.com</p>
+<p><b>Se usa desde:</b> cualquier computadora con internet (Chrome o Edge).</p>
+<p><b>Para entrar:</b> tu usuario y contraseña. Si no tienes, pídeselo al administrador.</p>
+<p style="margin:0"><b>Versión:</b> diciembre de 2026. Las imágenes usan clientes inventados.</p>
+</div>
+</section>
+
+<h2>Contenido</h2>
+<ol class="indice">
+<li>Antes de empezar: 5 reglas importantes</li>
+<li>Entrar a la página</li>
+<li>Cargar clientes (listas y Excel)</li>
+<li>Hacer un envío</li>
+<li>Seguir el envío en «Progreso»</li>
+<li>Historial y gastos</li>
+<li>Crear un mensaje nuevo para Meta</li>
+<li>Flyers</li>
+<li>Bajas: cuando alguien no quiere más mensajes</li>
+<li>Mi cuenta, personas y actividad</li>
+<li>Preguntas frecuentes</li>
+</ol>
+
+<h3>Las secciones de la página</h3>
+<table>
+<tr><th>Sección</th><th>Para qué sirve</th></tr>
+<tr><td><b>Nuevo envío</b></td><td>Preparar y enviar una oferta.</td></tr>
+<tr><td><b>Clientes</b></td><td>Crear listas, subir el Excel de clientes, dar de baja o reactivar.</td></tr>
+<tr><td><b>Mensajes</b></td><td>Crear textos nuevos y pedir que Meta los apruebe.</td></tr>
+<tr><td><b>Progreso</b></td><td>Ver el envío que está saliendo ahora, persona por persona.</td></tr>
+<tr><td><b>Historial</b></td><td>Ver los envíos anteriores y cuánto se gastó.</td></tr>
+<tr><td><b>Tu usuario</b> (arriba a la derecha)</td><td>Cambiar tu contraseña, agregar personas y ver quién hizo qué.</td></tr>
+</table>
+
+<h2>1. Antes de empezar: 5 reglas importantes</h2>
+<ol>
+<li><b>Solo escribe a quien aceptó recibir ofertas.</b> En el Excel, la columna <code>opt_in</code> dice <code>SI</code>
+solo si la persona dio permiso (por ejemplo, en la tienda o en una feria). Si se escribe a gente que no lo pidió, la
+reportan como spam y WhatsApp puede bloquear el número del negocio.</li>
+<li><b>Cada mensaje entregado cuesta unos S/ 0.24</b> (US$ 0.07). 100 mensajes ≈ S/ 24. La página muestra el gasto en
+<b>Historial</b>.</li>
+<li><b>Los mensajes solo salen de 09:00 a 19:00</b>, hora de Lima. Fuera de ese horario no se puede enviar.</li>
+<li><b>Máximo 180 personas por día.</b> Si la lista es más grande, el envío se reparte en varios días y hay que
+confirmarlo cada día.</li>
+<li><b>Quien pide la baja no vuelve a recibir mensajes</b>, aunque aparezca de nuevo en un Excel. Solo se reactiva si
+esa persona lo pide.</li>
+</ol>
+<div class="bien">El sistema revisa estas reglas solo y avisa antes de enviar. Hasta que escribas <b>ENVIAR</b> no
+sale ningún mensaje ni se cobra nada.</div>
+
+<h2>2. Entrar a la página</h2>
+<div class="paso"><b class="n">1</b><span>Abre <b>https://envios.agentedepaz.com</b> en Chrome o Edge.</span></div>
+<div class="paso"><b class="n">2</b><span>Escribe tu <b>usuario</b> y <b>contraseña</b> y pulsa <span class="boton">Entrar</span>.</span></div>
+<figure><img class="cap media recorte" src="img/01_entrar.png" alt="Pantalla para entrar"><p class="pie">Pantalla para entrar.</p></figure>
+<div class="ojo">Si te equivocas 5 veces seguidas, la cuenta se bloquea 15 minutos. Espera y vuelve a intentar.
+Si olvidaste la contraseña, pide al administrador que te cree un usuario nuevo.</div>
+<p><b>Consejo:</b> guarda la página en favoritos (estrella ☆ de la barra de direcciones) para abrirla rápido.</p>
+
+<h2>3. Cargar clientes (listas y Excel)</h2>
+<p>Los clientes se organizan en <b>listas</b>, por ejemplo «Mamás del colegio San José» o «Profesores». Cuando haces
+un envío, eliges a qué lista le escribes. Una persona puede estar en varias listas.</p>
+
+<h3>3.1 Crear una lista</h3>
+<div class="paso"><b class="n">1</b><span>Entra a <b>Clientes</b>.</span></div>
+<div class="paso"><b class="n">2</b><span>En «Tus listas», escribe el nombre en <b>Nombre de la lista nueva</b> y pulsa
+<span class="boton">Crear lista</span>.</span></div>
+<figure><img class="cap" src="img/02_clientes_listas.png" alt="Tus listas"><p class="pie">«Tus listas»: cuántos clientes tiene cada una, y los enlaces para ver, cambiar el nombre o borrar.</p></figure>
+<p>Con <b>Ver</b> se ven sus clientes; con <b>Cambiar nombre</b> se renombra; con <b>Borrar</b> se elimina la lista.
+<b>Borrar una lista no borra a los clientes</b>: siguen en tus otras listas.</p>
+
+<h3>3.2 Preparar el Excel</h3>
+<p>Pulsa <span class="boton">Descargar plantilla de Excel</span>. Llena la hoja <b>Clientes</b>, una persona por fila,
+sin cambiar los títulos:</p>
+<table>
+<tr><th>Columna</th><th>¿Obligatoria?</th><th>Qué poner</th><th>Ejemplo</th></tr>
+<tr><td><b>nombre</b></td><td>Sí</td><td>Nombre del cliente. Sale en el saludo del mensaje.</td><td>Rosa Chávez</td></tr>
+<tr><td><b>telefono</b></td><td>Sí</td><td>Celular peruano de 9 dígitos, con o sin +51.</td><td>987 345 120</td></tr>
+<tr><td><b>opt_in</b></td><td>Sí</td><td><code>SI</code> solo si aceptó recibir ofertas. <code>NO</code> o vacío: no recibirá nada.</td><td>SI</td></tr>
+<tr><td><b>fecha_optin</b></td><td>No</td><td>Cuándo aceptó. Si se deja vacío, se pone la fecha de hoy.</td><td>10/12/2026</td></tr>
+</table>
+<div class="ojo">La lista <b>no</b> va en el Excel: se elige en la página al subir el archivo. Para cargar gente en
+dos listas distintas, sube dos archivos.</div>
+
+<h3>3.3 Subir el Excel</h3>
+<div class="paso"><b class="n">1</b><span>En <b>¿A qué lista van estos clientes?</b> elige la lista.</span></div>
+<div class="paso"><b class="n">2</b><span>Pulsa <span class="boton">Elegir archivo</span> y busca tu Excel (o un CSV).</span></div>
+<div class="paso"><b class="n">3</b><span>Pulsa <span class="boton">Revisar archivo</span>. Todavía no se guarda nada.</span></div>
+<figure><img class="cap" src="img/03_clientes_subir.png" alt="Subir Excel"><p class="pie">Elegir la lista y el archivo.</p></figure>
+
+<div class="paso"><b class="n">4</b><span>Lee la revisión. Muestra cuántos están correctos, cuántos aceptan mensajes, cuántos
+están repetidos y cuáles tienen errores, con el motivo.</span></div>
+<figure><img class="cap" src="img/04_clientes_revision.png" alt="Revisión del archivo"><p class="pie">En el ejemplo, «Tomás Díaz» tiene un celular de 5 dígitos: no se guardará. Los otros 4 sí.</p></figure>
+<div class="paso"><b class="n">5</b><span>Si está bien, pulsa <span class="boton">Guardar 4 clientes</span>. Si no, corrige
+el Excel y vuelve a subirlo.</span></div>
+<figure><img class="cap" src="img/05_clientes_guardados.png" alt="Clientes guardados"><p class="pie">Resultado: nuevos, actualizados (ya existían) y los que siguen dados de baja.</p></figure>
+
+<h3>3.4 Ver los clientes de una lista</h3>
+<p>Abajo, en la misma página, están todos los clientes. Con los enlaces de <b>Ver:</b> filtras por lista, y con
+<b>Buscar</b> encuentras a alguien por nombre o celular.</p>
+<figure><img class="cap" src="img/06_clientes_lista.png" alt="Clientes de una lista"><p class="pie">Cada cliente muestra sus listas y si recibe mensajes. <b>Quitar de esta lista</b> lo saca solo de esa lista.</p></figure>
+
+<h2>4. Hacer un envío</h2>
+<p>Entra a <b>Nuevo envío</b>. Arriba ves los 3 pasos: <b>Crea el mensaje → Revisa → Envía</b>, y lo gastado en el mes.</p>
+<figure><img class="cap" src="img/08_inicio_lleno.png" alt="Nuevo envío completo"><p class="pie">Nuevo envío ya completado. A la derecha, «Así lo verá tu cliente».</p></figure>
+
+<div class="paso"><b class="n">1</b><span><b>¿A quién le escribes?</b> Elige la lista. Debajo de cada una dice cuántas
+personas recibirán el mensaje (solo cuenta a quienes aceptaron y no se dieron de baja). Las listas sin nadie aparecen
+en la línea «Sin clientes todavía».</span></div>
+<div class="paso"><b class="n">2</b><span><b>¿Qué quieres decir?</b> Elige el mensaje. Se recomienda
+<b>«Una oferta (con botón para darse de baja)»</b>: así quien no quiere más ofertas se da de baja solo, en vez de
+reportar el número.</span></div>
+<div class="paso"><b class="n">3</b><span><b>Oferta:</b> escribe la oferta como se leerá dentro del mensaje, por ejemplo
+«2x1 en cuentos infantiles». Debe coincidir con el flyer.</span></div>
+<div class="paso"><b class="n">4</b><span><b>Válido hasta:</b> elige la fecha en el calendario. «Así se leerá la fecha» se
+llena solo (por ejemplo, «el domingo 20 de diciembre»); puedes ajustarlo.</span></div>
+<div class="paso"><b class="n">5</b><span><b>Elige el flyer:</b> toca la imagen. La elegida tiene un ✓ verde. Para usar una
+nueva, pulsa <b>Subir flyer</b> (ver capítulo 8).</span></div>
+<div class="paso"><b class="n">6</b><span><b>Nombre para tu historial:</b> se pone solo con la lista y la fecha. Tus clientes
+no lo ven.</span></div>
+<div class="paso"><b class="n">7</b><span>Revisa la vista previa de la derecha y pulsa <span class="boton">Revisar envío</span>.
+Todavía no se envía nada.</span></div>
+
+<h3>4.1 Revisar y confirmar</h3>
+<p>La página muestra a quiénes les llegará, avisos a tener en cuenta y el mensaje final.</p>
+<figure><img class="cap" src="img/10_revisar.png" alt="Revisar el envío"><p class="pie">Paso 2: lista de personas (con el celular oculto en parte) y el mensaje.</p></figure>
+<ul>
+<li>Si algo está mal, pulsa <span class="boton">Volver y corregir</span>.</li>
+<li>Si hay problemas (en rojo), hay que resolverlos antes de poder enviar.</li>
+<li>Si la lista tiene más de 180 personas, verás cuántas salen hoy y cuántas otros días.</li>
+</ul>
+<div class="paso"><b class="n">8</b><span>Escribe <b>ENVIAR</b> (en mayúsculas o minúsculas) en el recuadro y pulsa
+<span class="boton">Enviar a 4 personas</span>.</span></div>
+<div class="mal"><b>Desde aquí los mensajes son reales y se cobran.</b> Revisa bien la lista y el texto antes de
+escribir ENVIAR.</div>
+
+<h2>5. Seguir el envío en «Progreso»</h2>
+<p>Después de confirmar, la página pasa a <b>Progreso</b>. El envío lo hace el servidor: <b>puedes cerrar la página o
+apagar la computadora</b> y sigue enviando.</p>
+<figure><img class="cap" src="img/11_progreso.png" alt="Progreso"><p class="pie">Avance del envío: enviados, entregados, leídos, pendientes, costo y el estado de cada persona.</p></figure>
+<table>
+<tr><th>Estado</th><th>Qué significa</th></tr>
+<tr><td><b>Enviado</b></td><td>Salió del sistema y Meta lo recibió.</td></tr>
+<tr><td><b>Entregado</b></td><td>Llegó al celular de la persona. Desde aquí se cobra.</td></tr>
+<tr><td><b>Leído</b></td><td>La persona lo abrió. Solo aparece si tiene activadas las confirmaciones de lectura.</td></tr>
+<tr><td><b>No entregado</b></td><td>No llegó (número sin WhatsApp, por ejemplo). No se cobra.</td></tr>
+<tr><td><b>Omitido</b></td><td>El sistema no lo envió para proteger el número: por ejemplo, ya recibió esa oferta hace menos de 7 días o se dio de baja.</td></tr>
+</table>
+<p><span class="boton">Detener por hoy</span> frena el envío; lo que falta queda para otro día.</p>
+
+<h2>6. Historial y gastos</h2>
+<p>En <b>Historial</b> están todos los envíos y lo gastado.</p>
+<figure><img class="cap" src="img/12_historial.png" alt="Historial"><p class="pie">Arriba, los gastos de hoy, del mes y desde el inicio. Abajo, cada envío con sus resultados.</p></figure>
+<ul>
+<li><b>Presupuesto mensual y tipo de cambio:</b> ábrelo para poner cuánto quieres gastar al mes. La barra muestra cuánto
+llevas. El presupuesto solo avisa: no detiene los envíos.</li>
+<li>El gasto es un cálculo aproximado. El monto exacto está en la facturación de Meta (WhatsApp Manager).</li>
+<li>Toca el nombre de un envío para ver persona por persona. Con <b>← Volver al historial</b> regresas.</li>
+<li>Si un envío quedó a medias, verás <span class="boton">Reanudar</span> (hay que escribir REANUDAR) o
+<span class="boton">Cancelar pendientes</span> (los mensajes que faltan ya no se envían).</li>
+</ul>
+
+<h2>7. Crear un mensaje nuevo para Meta</h2>
+<p>WhatsApp solo permite enviar ofertas con textos («plantillas») que <b>Meta aprobó antes</b>. En <b>Mensajes</b> puedes
+crear textos nuevos. Crearlos es gratis.</p>
+<figure><img class="cap" src="img/13_mensajes.png" alt="Mensajes"><p class="pie">Crear un mensaje y la lista de mensajes con su estado en Meta.</p></figure>
+<div class="paso"><b class="n">1</b><span><b>Nombre del mensaje:</b> solo lo ves tú, por ejemplo «Nuevos libros de verano».</span></div>
+<div class="paso"><b class="n">2</b><span><b>Texto:</b> escríbelo e inserta con los botones <span class="boton">+ [nombre]</span>
+<span class="boton">+ [oferta]</span> <span class="boton">+ [fecha]</span> los datos que se llenan solos al enviar.</span></div>
+<div class="paso"><b class="n">3</b><span><b>¿Lleva flyer arriba?</b> Elige «Con flyer» o «Solo texto».</span></div>
+<div class="paso"><b class="n">4</b><span>Pulsa <span class="boton">Enviar a Meta para aprobación</span> y confirma.</span></div>
+<div class="ojo"><b>Reglas del texto:</b> usa [nombre], [oferta] y [fecha] una vez cada uno y en ese orden; no empieces
+ni termines con uno de ellos. Siempre se agrega el pie «Responde STOP si no quieres recibir ofertas» y el botón
+«No recibir más». Ya enviado no se puede editar: si hay que cambiarlo, crea otro con otro nombre.</div>
+<p>Meta suele responder en minutos u horas. Cuando el estado diga <b>«Aprobada: ya se puede usar»</b>, el mensaje aparece en
+<b>Nuevo envío → ¿Qué quieres decir?</b>. Si dice «Rechazada», se indica el motivo.</p>
+
+<h2>8. Flyers</h2>
+<p>El flyer es la imagen que va arriba del mensaje. Se maneja en <b>Nuevo envío → Elige el flyer</b>.</p>
+<ul>
+<li><b>Subir:</b> pulsa el recuadro <b>Subir flyer</b> o arrastra la imagen encima. Debe ser JPG o PNG, de hasta 5 MB.
+Queda elegida automáticamente.</li>
+<li><b>Borrar:</b> pulsa la papelera roja de la imagen. Aparece esta confirmación:</li>
+</ul>
+<figure><img class="cap media" src="img/09_ventana_confirmar.png" alt="Confirmar borrar flyer"><p class="pie">Para borrar, pulsa «Eliminar». «Cancelar» no hace nada. No se puede borrar un flyer de un envío sin terminar.</p></figure>
+<div class="ojo">Usa imágenes con letra grande y pruébalas en tu celular. Revisa que el teléfono y la oferta del flyer
+coincidan con el mensaje.</div>
+
+<h2>9. Bajas: cuando alguien no quiere más mensajes</h2>
+<p>Hay tres formas en que una persona queda dada de baja. En todas, <b>no vuelve a recibir mensajes</b>:</p>
+<ol>
+<li>Pulsa el botón <b>«No recibir más»</b> del mensaje (automático).</li>
+<li>Responde <b>STOP</b>, «BAJA» o «no quiero» por WhatsApp (automático).</li>
+<li>Lo pide de otra forma (en persona, por llamada): en <b>Clientes</b>, sección «Alguien pidió no recibir más mensajes»,
+escribe su celular y pulsa <span class="boton">Dar de baja</span>. También puedes usar «Dar de baja» en su fila.</li>
+</ol>
+<figure><img class="cap" src="img/16_baja_manual.png" alt="Baja manual"><p class="pie">Dar de baja a mano.</p></figure>
+<p><b>Reactivar:</b> solo si la persona vuelve a pedir ofertas. En su fila, abre <b>Volver a activar</b>, marca la casilla
+«Esta persona me pidió volver a recibir ofertas» y pulsa <span class="boton">Activar</span>.</p>
+
+<h2>10. Mi cuenta, personas y actividad</h2>
+<p>Pulsa tu usuario, arriba a la derecha.</p>
+<figure><img class="cap" src="img/14_cuenta.png" alt="Mi cuenta"><p class="pie">Mi cuenta: contraseña, personas que pueden entrar y estado del servidor.</p></figure>
+<ul>
+<li><b>Cambiar contraseña:</b> escribe la actual y dos veces la nueva (mínimo 8 caracteres).</li>
+<li><b>Agregar a una persona:</b> abre «Agregar a una persona», escribe su usuario y contraseña, y dáselos en persona.
+Luego puede cambiar su contraseña.</li>
+<li><b>Quitar:</b> esa persona ya no podrá entrar. No puedes quitarte a ti mismo.</li>
+<li><b>Revisión automática del servidor:</b> debe decir «Funciona». Si no, avisa al encargado técnico.</li>
+<li><b>Salir:</b> cierra tu sesión. Úsalo en computadoras compartidas.</li>
+</ul>
+<h3>Actividad: quién hizo qué</h3>
+<p>Con <span class="boton">Ver qué hizo cada una</span> se ve todo lo que se hizo en la página, por día y hora, y desde
+qué conexión (IP). Arriba se puede filtrar por persona. Los intentos fallidos de entrar salen en rojo.</p>
+<figure><img class="cap" src="img/15_actividad.png" alt="Actividad"><p class="pie">Historial de actividad.</p></figure>
+
+<h2>11. Preguntas frecuentes</h2>
+<div class="evitar"><h3>No aparece mi lista en «¿A quién le escribes?»</h3>
+<p>Solo aparecen las listas con al menos una persona que puede recibir mensajes. Si todos están dados de baja o con
+opt_in en NO, la lista sale en «Sin clientes todavía». Carga clientes con opt_in = SI.</p></div>
+<div class="evitar"><h3>Una persona del Excel no se guardó</h3>
+<p>Mira la columna «Qué pasó» de la revisión. Lo más común: celular con dígitos de menos o de más, o un valor raro en
+opt_in. Corrige y vuelve a subir: los que ya estaban no se duplican.</p></div>
+<div class="evitar"><h3>Volví a subir a alguien que se dio de baja y sigue de baja</h3>
+<p>Es a propósito. Solo se reactiva con «Volver a activar», si esa persona lo pidió.</p></div>
+<div class="evitar"><h3>Dice «Todavía no se puede enviar»</h3>
+<p>Lee el recuadro rojo «Qué hay que resolver». Puede ser el horario (09:00 a 19:00), que ya se llegó a 180 mensajes
+hoy, o que el mensaje elegido aún no está aprobado por Meta.</p></div>
+<div class="evitar"><h3>El envío se quedó en «Por enviar»</h3>
+<p>Abre <b>Progreso</b> y espera un minuto: la página vuelve a ponerlo en marcha sola. Si sigue igual, revisa en
+<b>Mi cuenta</b> que «Revisión automática del servidor» diga «Funciona» y avisa al encargado técnico.</p></div>
+<div class="evitar"><h3>Una lista tiene más de 180 personas</h3>
+<p>El sistema reparte el envío en varios días. Cada día hay que abrir el envío (en Nuevo envío aparece en «Envíos sin
+terminar») y confirmarlo de nuevo. No continúa solo.</p></div>
+<div class="evitar"><h3>Salió «La página caducó»</h3>
+<p>La página estuvo abierta mucho tiempo. Recárgala (tecla F5) y repite lo que estabas haciendo.</p></div>
+<div class="evitar"><h3>¿Cuánto voy a gastar?</h3>
+<p>Unos S/ 0.24 por mensaje entregado. Por ejemplo: 180 mensajes ≈ S/ 43; 600 mensajes ≈ S/ 143. Los no entregados no
+se cobran.</p></div>
+</body></html>

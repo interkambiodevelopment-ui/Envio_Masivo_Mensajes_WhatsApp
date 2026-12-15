@@ -1,0 +1,256 @@
+# Manual técnico: envíos por WhatsApp de Gusanito Lector
+
+Este manual es para quien instala, actualiza o repara el sistema. El uso diario de la página está en el
+[Manual de uso](manual_de_uso/Manual_de_uso.pdf). La instalación desde cero está en
+[INSTALAR_CPANEL.md](../INSTALAR_CPANEL.md).
+
+Estado a diciembre de 2026: en producción en `https://envios.agentedepaz.com`.
+
+## 1. Qué es
+
+Es una aplicación web en Python (Flask y SQLite) que envía ofertas por WhatsApp a clientes que dieron su permiso.
+Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plantillas de categoría MARKETING.
+
+- Los envíos son siempre **manuales**: una persona los confirma en la página escribiendo `ENVIAR`.
+- El servidor envía de a uno, con esperas al azar, y respeta un límite diario y un horario.
+- Meta avisa por el webhook de entregas, lecturas, bajas (`STOP` o el botón «No recibir más») y alertas de calidad.
+
+## 2. Arquitectura
+
+```text
+ Navegador (3 PCs)                     Hosting cPanel (Passenger, Python 3.9)              Meta
+ ─────────────────                     ──────────────────────────────────────              ────
+ https://envios.agentedepaz.com ──►  passenger_wsgi.py
+                                      └─ interfaz.aplicacion_completa()
+                                          ├─ /            página (interfaz.py + web/)
+                                          └─ /meta/...    webhook (webhook_server.py) ◄── avisos
+                                                │
+                                                ▼
+                                          gusanito.db (SQLite)  ◄──── trabajador.py ────► Cloud API
+                                                                      ▲    (envía)
+                                          cron cada minuto: tarea.sh ─┘
+                                          (y la página lo lanza al confirmar)
+```
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Entrada en el hosting | `passenger_wsgi.py` | Crea `application` = página + webhook en `/meta`, con `DispatcherMiddleware`. |
+| Página web | `interfaz.py`, `web/*.html`, `web/static/estilo.css` | Sesiones, CSRF, todas las secciones y `/api/estado`. |
+| Enviador | `trabajador.py` | Envía la campaña autorizada hoy. Un solo proceso a la vez (archivo de bloqueo). |
+| Cron | `tarea.sh` | Ejecuta `trabajador.py` cada minuto como respaldo y escribe en `cron.log`. |
+| Webhook | `webhook_server.py` | Verifica la firma HMAC, registra estados, bajas y alertas, y detiene campañas en riesgo. |
+| Guardián | `guardian_agent.py` | Última revisión antes de **cada** mensaje: opt-in, baja, horario, cupo, regla de 7 días y freno. |
+| Programador | `scheduler_agent.py` | Reparte la lista en días según `MAX_POR_DIA`. |
+| Envío a Meta | `sender_agent.py`, `whatsapp_client.py` | Arma el mensaje, sube el flyer, reintenta y clasifica errores. |
+| Plantillas | `templates.py` | Textos permitidos y botones; crea plantillas en Meta. |
+| Importación | `importer.py` | Lee CSV o Excel, normaliza celulares peruanos y genera la plantilla Excel. |
+| Datos | `database.py` | Esquema SQLite y todas las consultas. |
+| Usuarios | `usuarios.py` | Contraseñas (hash pbkdf2 de werkzeug) y bloqueo tras 5 intentos durante 15 minutos. |
+| Configuración | `config.py`, `.env` | Lee `.env` y fija límites, horarios y carpetas. |
+| Terminal | `main.py` | Comandos de mantenimiento (ver sección 10). |
+
+## 3. Cómo funciona un envío
+
+1. **Nuevo envío** (`/`) → **Revisar envío** (`POST /plan`). Se arma el plan con `main.definir_campana` y
+   `vista_previa`, y se comprueba en Meta el número y la plantilla. No se envía nada.
+2. **Confirmar** (`POST /enviar`) con el texto `ENVIAR`:
+   - Toma un candado (`datos/confirmar.lock`) para que dos PCs no confirmen a la vez.
+   - Respalda la base y crea los envíos `PENDIENTE`.
+   - Escribe en `ajustes` la campaña autorizada hoy (`envio_autorizado_campana` y `envio_autorizado_fecha`) y lanza
+     `trabajador.py` en segundo plano.
+3. **`trabajador.py`** sale sin hacer nada si no hay campaña autorizada hoy. Si la hay, por cada mensaje:
+   - El Guardián decide `ENVIAR`, `BLOQUEAR`, `DIFERIR`, `ESPERAR_CUPO`, `DETENER_DIA` o `DETENER_CAMPANA`.
+   - Si decide enviar, se envía y se espera entre `DELAY_MIN_SEG` y `DELAY_MAX_SEG`. Cada `PAUSA_CADA_N` mensajes
+     hace una pausa de `PAUSA_MINUTOS`.
+   - Escribe un latido (`trabajador_latido`) cada 5 s.
+   - «Detener por hoy» se lee de la base (`envio_detener`), así que funciona desde cualquier PC.
+   - Si el hosting corta el proceso, el siguiente retoma el mismo día. Un mensaje que estaba en vuelo queda como
+     FALLIDO incierto y **nunca se repite**.
+4. **Respaldo del cron:** si no hay latido desde hace más de 60 s, el cron (o la página Progreso) vuelve a lanzar el
+   enviador.
+5. **Webhook:** Meta avisa `sent`, `delivered`, `read` o `failed` y la base se actualiza. Progreso consulta
+   `/api/estado` cada pocos segundos.
+6. **Listas de más de 180 personas:** se reparten en días, y **cada día hay que confirmar de nuevo**. El envío no sigue
+   solo.
+
+### Protecciones
+
+| Regla | Dónde |
+|---|---|
+| Solo `opt_in = 1` y estado `ACTIVO` | `database.listar_clientes_elegibles`, Guardián |
+| Horario `HORARIO_INICIO`–`HORARIO_FIN` (Lima) | Guardián |
+| Máximo `MAX_POR_DIA` mensajes en una ventana móvil de 24 h | Guardián, programador |
+| La misma oferta no se repite a un cliente en `DIAS_SIN_REPETIR_OFERTA` días (mínimo 7) | Guardián |
+| Freno de emergencia: 3 errores con códigos `131047, 132000, 130429, 131048, 368, 80007`, o más del 10 % de fallos con al menos 10 envíos | `config.py`, webhook, sender |
+| Alerta de calidad del número o de la plantilla → la campaña queda `DETENIDA` | `webhook_server.py` |
+| Una baja nunca se revierte sola, ni al reimportar un Excel | `upsert_cliente`, `reactivar_cliente` (exige confirmación) |
+| Una baja sin teléfono (usuarios con nombre de usuario en WhatsApp) se guarda y se aplica cuando Meta informa el número | tabla `usuarios_meta` |
+
+## 4. Datos (SQLite, `gusanito.db`)
+
+| Tabla | Contenido |
+|---|---|
+| `clientes` | Nombre, `telefono_e164`, `opt_in`, `estado` (ACTIVO, BAJA, INVALIDO), `segmento` (listas separadas por `\|`) y fechas. |
+| `campañas` | Nombre, plantilla, oferta, vigencia, flyer, lista y estado (BORRADOR, PROGRAMADA, EN_CURSO, DETENIDA, COMPLETADA). |
+| `envios` | Un registro por cliente y campaña: estado, `message_id_meta` y fechas de envío, entrega y lectura. |
+| `listas` | Clave y nombre visible de cada lista. |
+| `plantillas_propias` | Mensajes creados desde la página (sección Mensajes). |
+| `ajustes` | Clave → número: campaña autorizada, latidos, presupuesto, tipo de cambio, respaldo diario… |
+| `actividad` | Quién hizo qué en la página: fecha, usuario, texto e IP. Guarda las últimas 50 000 filas. |
+| `registro_envio` | Registro que muestra Progreso. Guarda las últimas 2000 filas. |
+| `log_errores` | Errores de Meta por campaña y envío. |
+| `usuarios_meta` | ID de usuario de WhatsApp → teléfono, y bajas pendientes de aplicar. |
+| `usuarios` | Cuentas de la página. Se crea desde `usuarios.py`. |
+
+- Las fechas se guardan en ISO UTC y se muestran en hora de Lima.
+- El esquema se crea solo, con `CREATE TABLE IF NOT EXISTS`, al abrir la base. Para agregar una tabla basta con
+  actualizar el código.
+
+Gasto estimado = mensajes con `fecha_entregado` o `fecha_leido` × `COSTO_MENSAJE_USD` × tipo de cambio. El tipo de
+cambio sale del ajuste `tipo_cambio_milesimas` o, si no existe, de `TIPO_CAMBIO`. El monto exacto está en la
+facturación de WhatsApp Manager.
+
+## 5. Configuración (`.env`)
+
+El archivo `.env` **nunca** se sube a git ni va dentro del zip. En el hosting está en `/home/agentedepa/envios/.env`.
+La plantilla con todos los nombres es [.env.example](../.env.example).
+
+| Variable | Para qué |
+|---|---|
+| `WHATSAPP_TOKEN` | Token permanente del usuario del sistema de Meta. **Secreto.** |
+| `PHONE_NUMBER_ID`, `WABA_ID` | Número y cuenta de WhatsApp Business. |
+| `APP_ID`, `APP_SECRET` | App de Meta. `APP_SECRET` firma el webhook (HMAC). **Secreto.** `APP_ID` hace falta para crear plantillas con imagen. |
+| `WEBHOOK_VERIFY_TOKEN` | Clave que Meta usa al verificar el webhook. **Secreto.** |
+| `MODO_SERVIDOR=1` | En el hosting: cookies seguras y acceso desde fuera de la PC. |
+| `CODIGO_INSTALACION` | Permite crear la **primera** cuenta desde la página. Mínimo 12 caracteres. |
+| `MAX_POR_DIA`, `DELAY_*`, `PAUSA_*` | Ritmo de envío (180 al día, 45–120 s entre mensajes, pausa de 15 min cada 45). |
+| `HORARIO_INICIO`, `HORARIO_FIN`, `TIMEZONE` | 09:00–19:00, America/Lima. |
+| `DIAS_SIN_REPETIR_OFERTA` | Días antes de repetir una oferta a la misma persona (no menos de 7). |
+| `COSTO_MENSAJE_USD`, `TIPO_CAMBIO` | Valores para el cálculo de gastos. |
+
+Después de cambiar `.env` en el hosting, pulsa **Restart** en Setup Python App.
+
+## 6. El hosting
+
+| Dato | Valor |
+|---|---|
+| Panel | cPanel, usuario `agentedepa` |
+| Carpeta | `/home/agentedepa/envios`, fuera de `public_html` |
+| App | Setup Python App, Python 3.9, URL `envios.agentedepaz.com`, archivo de arranque `passenger_wsgi.py` |
+| Entorno virtual | `/home/agentedepa/virtualenv/envios/3.9/` |
+| Cron | `* * * * *  sh envios/tarea.sh` |
+| Webhook en Meta | `https://envios.agentedepaz.com/meta/webhook` |
+| Registros | `logs/gusanito.log` (rota a los 2 MB, guarda 5) y `cron.log` |
+| Respaldos | `backups/gusanito_AAAA-MM-DD_HH-MM-SS.db`: uno antes de cada envío y otro diario; se guardan los últimos 60 |
+
+Particularidades de este hosting:
+
+- **cPanel reemplaza `passenger_wsgi.py`** al crear la app con una versión que causa `RecursionError`. Después de
+  crear o recrear la app, hay que volver a poner el contenido del repositorio.
+- **ModSecurity bloquea** en la pantalla de Cron los comandos con `>>` o `2>&1`, y muestra «Your login session has
+  expired». Por eso la redirección está dentro de `tarea.sh`. `tarea.sh` debe tener saltos de línea de Linux; lo
+  asegura `.gitattributes`.
+- **Passenger no puede usar `send_file` con un `BytesIO`** (`io.UnsupportedOperation: fileno`). Las descargas
+  generadas en memoria se responden con `Response(bytes)`.
+- Si el cron dejara de funcionar, la ruta secreta `/tarea/<clave>` lanza el enviador. Sirve para un servicio externo
+  como cron-job.org. La dirección completa está en **Mi cuenta** y la clave en `datos/.clave_tarea`. No hay que
+  compartirla.
+
+## 7. Actualizar el hosting
+
+1. En la PC, con los cambios ya probados:
+
+   ```powershell
+   .venv\Scripts\python.exe -m unittest discover -s tests
+   .venv\Scripts\python.exe empaquetar.py
+   ```
+
+   Esto crea `gusanito_para_hosting.zip`:
+   - **Nunca** incluye `.env`.
+   - Incluye `gusanito.db` **solo** si se usa `--con-datos`. No usar esa opción: la base real vive en el hosting.
+2. En cPanel, abre File Manager → `envios`, sube el zip, elige **Extract** y acepta reemplazar. Luego borra el zip.
+3. En Setup Python App, pulsa **Restart**.
+4. Si cambió `requirements.txt`, en Setup Python App ejecuta **Run Pip Install** con `requirements.txt`.
+5. Comprueba que la página abre, que **Mi cuenta** muestra «Revisión automática: Funciona» y que en `logs/gusanito.log`
+   no aparecen errores nuevos.
+
+## 8. Cuentas y seguridad
+
+- **Primera cuenta:** solo existe mientras no hay usuarios, y pide el `CODIGO_INSTALACION`.
+- **Más cuentas:** en Mi cuenta → Personas que pueden entrar, o desde la terminal con `main.py usuario`.
+- **Sesión:** dura 12 horas, con cookie firmada; después hay que volver a entrar.
+  - La clave secreta se genera sola en el primer uso.
+  - Todas las acciones `POST` llevan un token CSRF.
+  - El token se renueva al entrar.
+- **Fuera del hosting** (`MODO_SERVIDOR` vacío), la página solo acepta conexiones desde la misma PC (`127.0.0.1`).
+- **Actividad:** cada acción queda registrada con usuario e IP en la tabla `actividad`, y se ve en Mi cuenta → Ver qué
+  hizo cada una.
+- **Webhook:** se rechaza cualquier aviso sin firma `X-Hub-Signature-256` válida (`APP_SECRET`). La verificación
+  `GET` exige `WEBHOOK_VERIFY_TOKEN`.
+- **Datos personales:**
+  - Los registros y la página muestran los teléfonos enmascarados (`+51******502`).
+  - `.gitignore` excluye la base, los respaldos, los registros, `datos/` y los Excel de clientes.
+  - La lista de clientes está sujeta a la Ley N.º 29733 de protección de datos personales.
+
+## 9. Respaldo y recuperación
+
+- **Bajar una copia:** en File Manager, descarga `envios/gusanito.db` o el respaldo más reciente de `envios/backups/`.
+- **Restaurar:**
+  1. Detén la app en Setup Python App.
+  2. Renombra el `gusanito.db` actual (por ejemplo, `gusanito_roto.db`).
+  3. Copia el respaldo elegido como `gusanito.db`.
+  4. Inicia la app de nuevo.
+- Los respaldos tienen teléfonos reales: no hay que compartirlos ni subirlos a git.
+
+## 10. Herramientas de terminal
+
+Funcionan en la PC (`.venv\Scripts\python.exe main.py …`). En el hosting se usan con la terminal de cPanel, si está
+disponible.
+
+| Comando | Para qué |
+|---|---|
+| `main.py estado` | Resumen: enviados, pendientes, fallidos y tasa de entrega. |
+| `main.py importar archivo.xlsx [--validar-solo]` | Importa clientes. Aquí sí se usa la columna `segmento`, con la clave de la lista. |
+| `main.py baja [número]` | Da de baja un número. Sin número, lista las bajas que llegaron sin teléfono. |
+| `main.py usuario [nombre]` | Crea un usuario o cambia su contraseña. Sin nombre, los lista. |
+| `main.py pausa` / `main.py mañana` | Pausa el día o continúa una campaña. |
+| `main.py plantillas` | Consulta, o crea en Meta, las plantillas de `templates.py`. |
+| `templates.py --json NOMBRE` | Muestra el JSON exacto que se manda a Meta (en Windows, usar `PYTHONIOENCODING=utf-8`). |
+| `ver_token.py` | Comprueba el token y el número sin enviar nada. |
+
+## 11. Pruebas
+
+```powershell
+.venv\Scripts\python.exe -m unittest discover -s tests
+```
+
+- Son 146 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
+  también con 3.9.
+
+| Archivo | Qué prueba |
+|---|---|
+| `test_interfaz.py` | Página: listas, importación, envío, gastos, flyers, cuentas, actividad, `/tarea`. |
+| `test_guardian.py`, `test_scheduler.py`, `test_antiduplicados.py` | Reglas de envío, reparto por días y duplicados. |
+| `test_webhook.py` | Firma, estados, bajas con y sin teléfono, freno de emergencia. |
+| `test_templates.py`, `test_normalizacion.py` | Plantillas y teléfonos. |
+
+## 12. Problemas frecuentes
+
+| Síntoma | Causa probable | Qué hacer |
+|---|---|---|
+| Error 500 y `RecursionError` en el log | cPanel reemplazó `passenger_wsgi.py` | Volver a poner el contenido del repositorio y pulsar Restart. |
+| «Revisión automática: no corre desde hace N min» | El cron no se ejecuta | Revisar Cron Jobs (`sh envios/tarea.sh`) y `cron.log`. Como alternativa, cron-job.org con `/tarea/<clave>`. |
+| Progreso queda en «Por enviar» | El enviador está detenido | Con Progreso abierto, se relanza en ≤ 60 s. Si no, revisar el cron y `logs/gusanito.log`. |
+| Campaña `DETENIDA` | Freno de emergencia o alerta de Meta | Leer el motivo en Historial o en el log. Corregir la causa y usar **Reanudar** (escribiendo REANUDAR). |
+| No llegan entregados ni leídos | El webhook no llega | En Meta, revisar que el webhook apunte a `/meta/webhook` y esté suscrito a `messages`. Buscar «Webhook procesado» en el log. |
+| «Plantilla no aprobada» | Meta aún no la aprueba o la pausó | Ver su estado en **Mensajes** o en WhatsApp Manager. |
+| Tildes como `\xf3` en `gusanito.log` | La salida de error de Passenger no usa UTF-8 | Solo es estético; el archivo es UTF-8. |
+| Error al crear un mensaje con flyer | Falta `APP_ID` en `.env` | Agregarlo y pulsar Restart. |
+
+## 13. Referencias
+
+- [INSTALAR_CPANEL.md](../INSTALAR_CPANEL.md): instalación paso a paso.
+- [README.md](../README.md): guía general, creación de la app de Meta y token permanente.
+- [Avance del 15 de diciembre](avance_2026-12-15.md): qué se hizo en la puesta en producción.
+- [Manual de uso](manual_de_uso/Manual_de_uso.pdf): para quienes usan la página.

@@ -8,6 +8,9 @@ máximo 180 personas por día, solo de 09:00 a 19:00 (hora de Lima), con dry-run
 > Ahí la página queda en internet con usuario y contraseña, el servidor envía solo y recibe los avisos de Meta
 > las 24 horas. Los pasos de Meta de este README (3 a 8 y 10) siguen valiendo igual.
 
+> **Manuales:** [Manual de uso (PDF, con capturas)](docs/manual_de_uso/Manual_de_uso.pdf) para quienes usan la
+> página, y [Manual técnico](docs/MANUAL_TECNICO.md) para quien la instala o mantiene.
+
 > Los nombres de los menús de Meta cambian de vez en cuando. Si no encuentras uno, busca el
 > equivalente. Lo importante son los datos que anotas en cada paso.
 

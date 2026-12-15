@@ -477,7 +477,7 @@ class TestMensajes(Base):
         self.web = interfaz.app.test_client()
         with self.web.session_transaction() as sesion:
             sesion.update(usuario="ana", csrf=self.TOKEN)
-        self.datos = {"token": self.TOKEN, "titulo": "Fin de semana", "imagen": "si", "flyer": "f.jpg",
+        self.datos = {"token": self.TOKEN, "titulo": "Fin de semana", "imagen": "si", "flyer": "f.jpg", "baja": "si",
                       "texto": "Hola [nombre] 🐛 este fin de semana Gusanito Lector tiene [oferta], "
                                "aprovecha hasta [fecha]. ¿Te separo alguno?"}
 
@@ -519,6 +519,24 @@ class TestMensajes(Base):
                          ("Participar en el sorteo", "https://gusanitolector.pe/sorteo/"))
         self.assertIn("https://gusanitolector.pe/sorteo/", self.web.get("/mensajes").get_data(as_text=True))
         self.assertIn("«Participar en el sorteo» que abre", self.db.leer_actividad()[0]["texto"])
+
+    def test_se_puede_crear_sin_el_boton_de_baja(self):
+        sin_casilla = {k: v for k, v in self.datos.items() if k != "baja"}      # casilla desmarcada: no llega
+        datos = {**sin_casilla, "titulo": "Ruleta", "enlace_texto": "Gira la ruleta",
+                 "enlace_url": "https://gusanitolector.pe/ruleta/"}
+        self.assertEqual(self.web.post("/mensajes/crear", data=datos).status_code, 303)
+        componentes = self.creadas[0]["components"]
+        self.assertEqual(componentes[-2], {"type": "FOOTER", "text": templates.FOOTER_TEXTO})   # STOP sigue
+        self.assertEqual(componentes[-1]["buttons"], [{"type": "URL", "text": "Gira la ruleta",
+                                                       "url": "https://gusanitolector.pe/ruleta/"}])
+        self.assertEqual(templates.payloads_botones("gusanito_ruleta"), [])
+        self.assertIn("SIN el botón «No recibir más»", self.db.leer_actividad()[0]["texto"])
+        templates.PLANTILLAS.pop("gusanito_ruleta")
+        Database()                                                                  # recargada: sigue sin botón
+        self.assertEqual(templates.PLANTILLAS["gusanito_ruleta"].botones, ())
+        # sin enlace ni baja: no se manda un bloque de botones vacío (Meta lo rechaza)
+        self.web.post("/mensajes/crear", data={**sin_casilla, "titulo": "Solo aviso"})
+        self.assertEqual([c["type"] for c in self.creadas[1]["components"]], ["HEADER", "BODY", "FOOTER"])
 
     def test_boton_con_enlace_mal_escrito_no_se_manda_a_meta(self):
         for texto, url, aviso in (("Sorteo", "gusanitolector.pe/sorteo", "https://"),

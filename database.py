@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS plantillas_propias (
     con_imagen      INTEGER NOT NULL DEFAULT 1,
     enlace_texto    TEXT,
     enlace_url      TEXT,
+    con_baja        INTEGER NOT NULL DEFAULT 1,
     creada_por      TEXT,
     fecha_creacion  TEXT NOT NULL
 );
@@ -204,9 +205,10 @@ class Database:
                 c.execute("PRAGMA journal_mode = WAL")   # permite webhook y sender a la vez
             c.executescript(SCHEMA)
             columnas = {f[1] for f in c.execute("PRAGMA table_info(plantillas_propias)")}
-            for col in ("enlace_texto", "enlace_url"):             # bases creadas antes del botón con enlace
+            for col, tipo in (("enlace_texto", "TEXT"), ("enlace_url", "TEXT"),       # bases antiguas
+                              ("con_baja", "INTEGER NOT NULL DEFAULT 1")):
                 if col not in columnas:
-                    c.execute(f"ALTER TABLE plantillas_propias ADD COLUMN {col} TEXT")
+                    c.execute(f"ALTER TABLE plantillas_propias ADD COLUMN {col} {tipo}")
             for clave, nombre in LISTAS_INICIALES.items():
                 c.execute("INSERT OR IGNORE INTO listas (clave, nombre, fecha_creacion) VALUES (?, ?, ?)",
                           (clave, nombre, self._ahora()))
@@ -218,16 +220,17 @@ class Database:
             import templates                     # aquí para no crear una importación circular
             for p in propias:
                 enlace = (p["enlace_texto"], p["enlace_url"]) if p.get("enlace_url") else ()
-                templates.registrar_propia(p["nombre"], p["titulo"], p["body"], bool(p["con_imagen"]), enlace)
+                templates.registrar_propia(p["nombre"], p["titulo"], p["body"], bool(p["con_imagen"]), enlace,
+                                           con_baja=bool(p.get("con_baja", 1)))
 
     def guardar_plantilla_propia(self, nombre: str, titulo: str, body: str, con_imagen: bool, quien: str,
-                                 enlace: tuple = ()) -> None:
+                                 enlace: tuple = (), con_baja: bool = True) -> None:
         texto, url = enlace if enlace else (None, None)
         with self._conexion() as c:
             c.execute("""INSERT INTO plantillas_propias (nombre, titulo, body, con_imagen, enlace_texto, enlace_url,
-                                                         creada_por, fecha_creacion)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                      (nombre, titulo, body, int(con_imagen), texto, url, quien, self._ahora()))
+                                                         con_baja, creada_por, fecha_creacion)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                      (nombre, titulo, body, int(con_imagen), texto, url, int(con_baja), quien, self._ahora()))
 
     def plantillas_propias(self) -> list[dict]:
         return self.consultar("SELECT * FROM plantillas_propias ORDER BY fecha_creacion DESC")

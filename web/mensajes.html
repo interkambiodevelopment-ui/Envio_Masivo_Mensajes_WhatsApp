@@ -24,7 +24,13 @@ No empieces ni termines con uno de ellos.</span>
 <input type="text" id="enlace_texto" name="enlace_texto" value="{{ f.enlace_texto }}" maxlength="25" placeholder="Participar en el sorteo"></div>
 <div class="campo"><label for="enlace_url">Dirección que abre</label>
 <input type="url" id="enlace_url" name="enlace_url" value="{{ f.enlace_url }}" maxlength="2000" placeholder="https://gusanitolector.pe/sorteo/" inputmode="url" autocapitalize="none"></div></fieldset>
-<p class="suave chico">Siempre se agregan el pie «{{ pie }}» y el botón «No recibir más», para que quien no quiera más ofertas se dé de baja solo.</p>
+<label class="casilla"><input type="checkbox" name="baja" value="si" id="baja" {% if f.baja != 'no' %}checked{% endif %}>
+<span><b>Incluir el botón «No recibir más»</b> <span class="suave">(recomendado)</span><br>
+<span class="suave chico">Con un toque, la persona se da de baja sola en vez de reportar el número.</span></span></label>
+<p class="aviso mal chico" id="aviso-baja" hidden><b>Sin este botón aumenta el riesgo de reportes de spam.</b> Si varias personas
+reportan el número, Meta baja su calidad, limita los envíos y puede suspenderlo. Quien no quiera más ofertas aún podrá
+responder STOP, porque el pie «{{ pie }}» se agrega siempre.</p>
+<p class="suave chico">Siempre se agrega el pie «{{ pie }}»: quien responda STOP queda dado de baja.</p>
 <div><button class="btn">Enviar a Meta para aprobación</button></div>
 </form></section>
 <section class="panel"><h2>Tus mensajes</h2>
@@ -36,7 +42,7 @@ No empieces ni termines con uno de ellos.</span>
 </div>
 <aside class="columna fijo"><h2>Así lo verá tu cliente</h2>
 <div class="chat"><div class="burbuja"><img id="foto" alt="Flyer de ejemplo"><p id="vista"></p><p class="pie">{{ pie }}</p></div>
-<div class="botones-chat"><span id="vista-enlace" hidden></span><span>↩ No recibir más</span></div></div>
+<div class="botones-chat"><span id="vista-enlace" hidden></span><span id="vista-baja">↩ No recibir más</span></div></div>
 <p class="suave chico">Ejemplo con María, «2x1 en cuentos infantiles» y «el domingo 29 de noviembre».</p></aside></div>
 {% endblock %}
 {% block js %}<script>
@@ -51,6 +57,9 @@ function vista(){
   const e = $('enlace_texto').value.trim();
   $('vista-enlace').hidden = !e; $('vista-enlace').textContent = '🔗 ' + e;
   $('vista-enlace').title = $('enlace_url').value.trim();
+  $('vista-baja').hidden = !$('baja').checked; $('aviso-baja').hidden = $('baja').checked;
+  $('formulario').dataset.confirmar = 'Se enviará a Meta para su aprobación. Ya no se podrá editar: si hay que cambiarlo, se crea otro.'
+    + ($('baja').checked ? '' : ' ATENCIÓN: irá SIN el botón «No recibir más», con más riesgo de reportes de spam.');
 }
 document.querySelectorAll('[data-dato]').forEach(b => b.addEventListener('click', () => {
   const t = $('texto'), i = t.selectionStart ?? t.value.length;

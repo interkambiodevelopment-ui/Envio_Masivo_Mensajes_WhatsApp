@@ -566,7 +566,8 @@ def mensajes():
 @app.post("/mensajes/crear")
 def crear_mensaje():
     f = {k: request.form.get(k, "").strip() for k in ("titulo", "texto", "imagen", "flyer", "enlace_texto", "enlace_url")}
-    con_imagen = f["imagen"] != "no"
+    f["baja"] = "si" if request.form.get("baja") else "no"         # casilla: sin marcar no llega
+    con_imagen, con_baja = f["imagen"] != "no", f["baja"] == "si"
     try:
         titulo = " ".join(f["titulo"].split())[:50]
         if not titulo:
@@ -587,7 +588,7 @@ def crear_mensaje():
         return _mensajes(str(e), f, 400)
     db = Database()
     nombre = templates.nombre_para_meta(titulo, set(templates.PLANTILLAS))
-    d = templates.registrar_propia(nombre, titulo, body, con_imagen, enlace)
+    d = templates.registrar_propia(nombre, titulo, body, con_imagen, enlace, con_baja=con_baja)
     problemas = templates.validar_definicion(d)
     resultado = None
     if not problemas:
@@ -602,9 +603,10 @@ def crear_mensaje():
             "Ya existe en Meta una plantilla con ese nombre; usa otro nombre." if resultado["accion"] == "YA_EXISTE"
             else f"Meta no la aceptó: {resultado.get('detalle', '')}")
         return _mensajes(detalle, f, 400)
-    db.guardar_plantilla_propia(nombre, titulo, body, con_imagen, session["usuario"], enlace)
+    db.guardar_plantilla_propia(nombre, titulo, body, con_imagen, session["usuario"], enlace, con_baja=con_baja)
     _anotar(db, f"{session['usuario']} envió a Meta el mensaje «{titulo}» para aprobación"
-                + (f", con el botón «{enlace[0]}» que abre {enlace[1]}." if enlace else "."))
+                + (f", con el botón «{enlace[0]}» que abre {enlace[1]}" if enlace else "")
+                + ("" if con_baja else ", SIN el botón «No recibir más»") + ".")
     log.warning("Plantilla %s creada en Meta por %s", nombre, session["usuario"])
     _CACHE_PLANTILLAS.update(hasta=0.0)
     return redirect(url_for("mensajes", hecho="creada"), 303)

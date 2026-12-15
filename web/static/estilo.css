@@ -135,3 +135,7 @@ textarea{resize:vertical;line-height:1.5}
 .actividad li.alerta::before{background:var(--rojo)} .actividad li.alerta .texto{color:var(--rojo)}
 .actividad time{padding-top:1px}
 .ver-persona a[aria-current]{font-weight:700;color:var(--verde-osc)}
+
+/* Casilla con texto (Mensajes: incluir botón «No recibir más») */
+.casilla{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--linea);border-radius:10px;background:var(--fondo);cursor:pointer}
+.casilla input{width:20px;height:20px;margin-top:2px;accent-color:var(--verde);flex:none}

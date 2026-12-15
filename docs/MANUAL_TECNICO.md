@@ -78,8 +78,10 @@ Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plant
 | Tipo en Meta | Botón | Al enviar |
 |---|---|---|
 | `URL` (opcional, va primero) | Por ejemplo «Participar en el sorteo» → `https://gusanitolector.pe/sorteo/` | No lleva parámetros: la dirección es fija y forma parte de la plantilla aprobada. |
-| `QUICK_REPLY` | «No recibir más» (siempre) | Lleva el payload `BTN_NO_RECIBIR` en su **posición real** dentro de los botones. Con enlace, es el índice `1`. |
+| `QUICK_REPLY` | «No recibir más» (por defecto; en Mensajes se puede desmarcar) | Lleva el payload `BTN_NO_RECIBIR` en su **posición real** dentro de los botones. Con enlace, es el índice `1`. |
 
+- Sin botón de baja (columna `con_baja = 0`), la plantilla solo lleva el pie «Responde STOP…», que el webhook
+  también reconoce como baja. Si no hay ningún botón, no se manda el bloque `BUTTONS`, porque Meta rechaza uno vacío.
 - `WhatsAppClient.indices_botones_respuesta()` lee esas posiciones de la plantilla aprobada. Así el botón de baja
   sigue funcionando aunque haya un botón con enlace antes.
 - `templates.validar_enlace()` exige un texto de 25 caracteres como máximo y una dirección `https://` sin espacios.
@@ -107,7 +109,7 @@ Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plant
 | `campañas` | Nombre, plantilla, oferta, vigencia, flyer, lista y estado (BORRADOR, PROGRAMADA, EN_CURSO, DETENIDA, COMPLETADA). |
 | `envios` | Un registro por cliente y campaña: estado, `message_id_meta` y fechas de envío, entrega y lectura. |
 | `listas` | Clave y nombre visible de cada lista. |
-| `plantillas_propias` | Mensajes creados desde la página (sección Mensajes), con su botón con enlace opcional (`enlace_texto`, `enlace_url`). Las columnas se agregan solas en bases antiguas. |
+| `plantillas_propias` | Mensajes creados desde la página (sección Mensajes), con su botón con enlace opcional (`enlace_texto`, `enlace_url`) y si llevan el botón de baja (`con_baja`). Las columnas se agregan solas en bases antiguas. |
 | `ajustes` | Clave → número: campaña autorizada, latidos, presupuesto, tipo de cambio, respaldo diario… |
 | `actividad` | Quién hizo qué en la página: fecha, usuario, texto e IP. Guarda las últimas 50 000 filas. |
 | `registro_envio` | Registro que muestra Progreso. Guarda las últimas 2000 filas. |
@@ -237,7 +239,7 @@ disponible.
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-- Son 149 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Son 150 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
 - Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
   también con 3.9.
 

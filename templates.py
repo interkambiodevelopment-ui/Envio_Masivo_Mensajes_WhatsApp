@@ -105,12 +105,13 @@ DATOS = (("[nombre]", "{{1}}"), ("[oferta]", "{{2}}"), ("[fecha]", "{{3}}"))
 EJEMPLO_PROPIAS = ("María", "2x1 en cuentos infantiles", "el domingo 29 de noviembre")
 
 
-def registrar_propia(nombre: str, titulo: str, body: str, imagen: bool, enlace: tuple = ()) -> PlantillaDef:
+def registrar_propia(nombre: str, titulo: str, body: str, imagen: bool, enlace: tuple = (),
+                     con_baja: bool = True) -> PlantillaDef:
     """La deja disponible para todo el programa (envío, guardián, webhook)."""
     import whatsapp_client
     d = PlantillaDef(nombre=nombre, body=body, ejemplo=EJEMPLO_PROPIAS, descripcion=titulo,
-                     aplica_regla_7_dias=True, botones=("No recibir más",), imagen=imagen, titulo=titulo,
-                     enlace=tuple(enlace or ()))
+                     aplica_regla_7_dias=True, botones=("No recibir más",) if con_baja else (), imagen=imagen,
+                     titulo=titulo, enlace=tuple(enlace or ()))
     PLANTILLAS[nombre] = d
     config.PLANTILLAS_PERMITIDAS.add(nombre)
     whatsapp_client._VARIABLES_POR_PLANTILLA[nombre] = 3
@@ -249,6 +250,8 @@ def construir_payload(nombre: str, header_handle: str, idioma: Optional[str] = N
     d = obtener_definicion(nombre)
     cabecera = [{"type": "HEADER", "format": "IMAGE", "example": {"header_handle": [header_handle]}}] \
         if d.imagen else []
+    botones = ([{"type": "URL", "text": d.enlace[0], "url": d.enlace[1]}] if d.enlace else []) \
+        + [{"type": "QUICK_REPLY", "text": texto} for texto in d.botones]
     return {
         "name": d.nombre,
         "language": idioma or config.IDIOMA_PLANTILLA,
@@ -257,10 +260,8 @@ def construir_payload(nombre: str, header_handle: str, idioma: Optional[str] = N
             *cabecera,
             {"type": "BODY", "text": d.body,
              "example": {"body_text": [list(d.ejemplo)]}},
-            {"type": "FOOTER", "text": FOOTER_TEXTO},
-            {"type": "BUTTONS",
-             "buttons": ([{"type": "URL", "text": d.enlace[0], "url": d.enlace[1]}] if d.enlace else [])
-                        + [{"type": "QUICK_REPLY", "text": texto} for texto in d.botones]},
+            {"type": "FOOTER", "text": FOOTER_TEXTO},      # siempre: «Responde STOP…» también da de baja
+            *([{"type": "BUTTONS", "buttons": botones}] if botones else []),
         ],
     }
 

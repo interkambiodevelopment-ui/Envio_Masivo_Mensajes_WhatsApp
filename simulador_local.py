@@ -4,7 +4,7 @@ simulador_local.py - Bloque 8A: Simula el envío SIN Meta.
 
 Uso:
     py simulador_local.py --campaña=oferta_gusanito_cuentos
-    py simulador_local.py --campaña=oferta_gusanito_cuentos --segmento=padres_compraron --flyer=flyers/prueba.jpg --oferta="2x1 en cuentos infantiles" --vigencia="el domingo 29 de noviembre"
+    py simulador_local.py --campaña=oferta_gusanito_cuentos --segmento=padres_compraron --flyer=flyers/oferta_2x1_cuentos.jpg --oferta="2x1 en cuentos infantiles" --vigencia="el domingo 29 de noviembre"
 
 Qué hace:
     - No pide WHATSAPP_TOKEN, no llama a Meta.
@@ -68,7 +68,7 @@ def _resolver_campana(db: Database, args):
     if not (args.oferta and args.vigencia and args.flyer):
         print(f"La campaña '{nombre}' no existe todavía.")
         print("Para simular una campaña nueva, indica los 3 datos:")
-        print(f"  py simulador_local.py --campaña={nombre} --segmento=padres_compraron --flyer=flyers/prueba.jpg --oferta=\"2x1 en cuentos infantiles\" --vigencia=\"el domingo 29 de noviembre\"")
+        print(f"  py simulador_local.py --campaña={nombre} --segmento=padres_compraron --flyer=flyers/oferta_2x1_cuentos.jpg --oferta=\"2x1 en cuentos infantiles\" --vigencia=\"el domingo 29 de noviembre\"")
         sys.exit(2)
 
     try:

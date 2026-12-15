@@ -503,7 +503,8 @@ def _plantillas_meta():
             elif c.get("type") == "FOOTER":
                 info["pie"] = c.get("text", "")
             elif c.get("type") == "BUTTONS":
-                info["botones"] = [b.get("text", "") for b in c.get("buttons") or []]
+                info["botones"] = [("🔗 " if b.get("type") == "URL" else "↩ ") + b.get("text", "")
+                                   for b in c.get("buttons") or []]
         return nombre, info
 
     try:
@@ -546,6 +547,7 @@ def _mensajes(error: str | None = None, f: dict | None = None, codigo: int = 200
             texto += ": " + MOTIVO_RECHAZO.get(motivo, motivo)
         filas.append({"titulo": _titulo(n), "nombre": n, "estado": texto, "tono": tono, "imagen": d.imagen,
                       "botones": list(d.botones) if d.titulo or n.endswith("_v2") else [],
+                      "enlace": d.enlace,
                       "texto": templates.renderizar_body(n, list(templates.EJEMPLO_PROPIAS)),
                       "propia": bool(d.titulo)})
     filas.sort(key=lambda x: (not x["propia"], x["titulo"].lower()))
@@ -563,7 +565,7 @@ def mensajes():
 
 @app.post("/mensajes/crear")
 def crear_mensaje():
-    f = {k: request.form.get(k, "").strip() for k in ("titulo", "texto", "imagen", "flyer")}
+    f = {k: request.form.get(k, "").strip() for k in ("titulo", "texto", "imagen", "flyer", "enlace_texto", "enlace_url")}
     con_imagen = f["imagen"] != "no"
     try:
         titulo = " ".join(f["titulo"].split())[:50]
@@ -572,6 +574,7 @@ def crear_mensaje():
         if any(_titulo(n).lower() == titulo.lower() for n in templates.PLANTILLAS):
             raise templates.PlantillaError(f"Ya tienes un mensaje llamado «{titulo}». Usa otro nombre.")
         body = templates.texto_a_body(f["texto"])
+        enlace = templates.validar_enlace(f["enlace_texto"], f["enlace_url"])
         flyer = config.CARPETA_FLYERS / Path(f["flyer"]).name if f["flyer"] else None
         if con_imagen and (not flyer or not flyer.is_file()):
             raise templates.PlantillaError("Elige un flyer de ejemplo: Meta lo pide para revisar el mensaje.")
@@ -584,7 +587,7 @@ def crear_mensaje():
         return _mensajes(str(e), f, 400)
     db = Database()
     nombre = templates.nombre_para_meta(titulo, set(templates.PLANTILLAS))
-    d = templates.registrar_propia(nombre, titulo, body, con_imagen)
+    d = templates.registrar_propia(nombre, titulo, body, con_imagen, enlace)
     problemas = templates.validar_definicion(d)
     resultado = None
     if not problemas:
@@ -599,8 +602,9 @@ def crear_mensaje():
             "Ya existe en Meta una plantilla con ese nombre; usa otro nombre." if resultado["accion"] == "YA_EXISTE"
             else f"Meta no la aceptó: {resultado.get('detalle', '')}")
         return _mensajes(detalle, f, 400)
-    db.guardar_plantilla_propia(nombre, titulo, body, con_imagen, session["usuario"])
-    _anotar(db, f"{session['usuario']} envió a Meta el mensaje «{titulo}» para aprobación.")
+    db.guardar_plantilla_propia(nombre, titulo, body, con_imagen, session["usuario"], enlace)
+    _anotar(db, f"{session['usuario']} envió a Meta el mensaje «{titulo}» para aprobación"
+                + (f", con el botón «{enlace[0]}» que abre {enlace[1]}." if enlace else "."))
     log.warning("Plantilla %s creada en Meta por %s", nombre, session["usuario"])
     _CACHE_PLANTILLAS.update(hasta=0.0)
     return redirect(url_for("mensajes", hecho="creada"), 303)
@@ -648,7 +652,9 @@ def _inicio(f: dict, error: str | None = None):
         textos=textos, sin_aprobar=sin_aprobar, meta_ok=meta is not None,
         plantillas=[{"nombre": n, "texto": _titulo(n),
                      "ayuda": ("Con flyer" if i["imagen"] else "Solo texto, sin flyer")
-                              + (" y botón para darse de baja" if i["botones"] else "")}
+                              + (" y botón con enlace" if any(b.startswith("🔗") for b in i["botones"]) else "")
+                              + (" y botón para darse de baja" if any(not b.startswith("🔗") for b in i["botones"])
+                                 else "")}
                     for n, i in textos.items()])
 
 

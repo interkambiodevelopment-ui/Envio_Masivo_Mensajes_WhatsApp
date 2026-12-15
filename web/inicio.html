@@ -61,7 +61,7 @@ function vista(){
   const valores = {1: 'María', 2: $('oferta').value.trim() || '(tu oferta)', 3: $('vigencia').value.trim() || '(fecha)'};
   $('texto').textContent = t ? t.replace(/\{\{(\d)\}\}/g, (_, n) => valores[n]) : 'Elige qué quieres decir.';
   $('pie').hidden = !(info && info.pie); $('pie').textContent = info ? info.pie : '';
-  $('botones').replaceChildren(...(info ? info.botones : []).map(b => Object.assign(document.createElement('span'), {textContent: '↩ ' + b})));
+  $('botones').replaceChildren(...(info ? info.botones : []).map(b => Object.assign(document.createElement('span'), {textContent: b})));
   const sinFlyer = !!info && !info.imagen, primero = document.querySelector('#flyers [name=flyer]');
   $('panel-flyer').hidden = sinFlyer;
   if (sinFlyer && !archivo && primero) primero.checked = true;      // el motor siempre guarda uno, aunque no se use

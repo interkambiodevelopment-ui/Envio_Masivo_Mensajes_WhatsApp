@@ -18,19 +18,25 @@ No empieces ni termines con uno de ellos.</span>
 <div class="campo" id="campo-flyer"><label for="flyer">Flyer de ejemplo para que Meta lo revise</label>
 <select id="flyer" name="flyer">{% for x in flyers %}<option value="{{ x }}" {% if x == f.flyer %}selected{% endif %}>{{ x }}</option>{% endfor %}</select>
 {% if sin_app_id %}<span class="aviso mal chico">Falta APP_ID en el archivo .env: sin él no se pueden crear mensajes con flyer.</span>{% endif %}</div>
+<fieldset class="columna"><legend>Botón con enlace <span class="suave chico">(opcional)</span></legend>
+<p class="suave chico">Un botón que abre una página, por ejemplo la del sorteo. La dirección queda fija en el mensaje: si cambia, hay que crear otro mensaje.</p>
+<div class="campo"><label for="enlace_texto">Texto del botón (hasta 25 letras)</label>
+<input type="text" id="enlace_texto" name="enlace_texto" value="{{ f.enlace_texto }}" maxlength="25" placeholder="Participar en el sorteo"></div>
+<div class="campo"><label for="enlace_url">Dirección que abre</label>
+<input type="url" id="enlace_url" name="enlace_url" value="{{ f.enlace_url }}" maxlength="2000" placeholder="https://gusanitolector.pe/sorteo/" inputmode="url" autocapitalize="none"></div></fieldset>
 <p class="suave chico">Siempre se agregan el pie «{{ pie }}» y el botón «No recibir más», para que quien no quiera más ofertas se dé de baja solo.</p>
 <div><button class="btn">Enviar a Meta para aprobación</button></div>
 </form></section>
 <section class="panel"><h2>Tus mensajes</h2>
 <div class="tabla"><table><tr><th>Mensaje</th><th>Estado en Meta</th></tr>
-{% for x in filas %}<tr><td><b>{{ x.titulo }}</b><br><span class="suave chico">{{ 'Con flyer' if x.imagen else 'Solo texto' }}{% if x.botones %} · botón «No recibir más»{% endif %}</span>
+{% for x in filas %}<tr><td><b>{{ x.titulo }}</b><br><span class="suave chico">{{ 'Con flyer' if x.imagen else 'Solo texto' }}{% if x.enlace %} · botón «{{ x.enlace[0] }}» que abre <a href="{{ x.enlace[1] }}" target="_blank" rel="noopener">{{ x.enlace[1] }}</a>{% endif %}{% if x.botones %} · botón «No recibir más»{% endif %}</span>
 <details><summary class="chico">Ver texto</summary><p class="chico" style="white-space:pre-wrap">{{ x.texto }}</p></details></td>
 <td><span class="marcaest {{ x.tono }}">{{ x.estado }}</span></td></tr>{% endfor %}</table></div>
 <p class="suave chico">Si Meta rechaza un mensaje, crea otro con el texto corregido y otro nombre.</p></section>
 </div>
 <aside class="columna fijo"><h2>Así lo verá tu cliente</h2>
 <div class="chat"><div class="burbuja"><img id="foto" alt="Flyer de ejemplo"><p id="vista"></p><p class="pie">{{ pie }}</p></div>
-<div class="botones-chat"><span>↩ No recibir más</span></div></div>
+<div class="botones-chat"><span id="vista-enlace" hidden></span><span>↩ No recibir más</span></div></div>
 <p class="suave chico">Ejemplo con María, «2x1 en cuentos infantiles» y «el domingo 29 de noviembre».</p></aside></div>
 {% endblock %}
 {% block js %}<script>
@@ -42,6 +48,9 @@ function vista(){
   const con = document.querySelector('[name=imagen]:checked').value !== 'no';
   $('campo-flyer').hidden = !con; $('foto').hidden = !con || !$('flyer').value;
   if ($('flyer').value) $('foto').src = '/flyer/' + encodeURIComponent($('flyer').value);
+  const e = $('enlace_texto').value.trim();
+  $('vista-enlace').hidden = !e; $('vista-enlace').textContent = '🔗 ' + e;
+  $('vista-enlace').title = $('enlace_url').value.trim();
 }
 document.querySelectorAll('[data-dato]').forEach(b => b.addEventListener('click', () => {
   const t = $('texto'), i = t.selectionStart ?? t.value.length;

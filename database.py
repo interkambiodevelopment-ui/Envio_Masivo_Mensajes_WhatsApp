@@ -104,6 +104,8 @@ CREATE TABLE IF NOT EXISTS plantillas_propias (
     titulo          TEXT NOT NULL,
     body            TEXT NOT NULL,
     con_imagen      INTEGER NOT NULL DEFAULT 1,
+    enlace_texto    TEXT,
+    enlace_url      TEXT,
     creada_por      TEXT,
     fecha_creacion  TEXT NOT NULL
 );
@@ -201,6 +203,10 @@ class Database:
             if self._conn_fija is None:
                 c.execute("PRAGMA journal_mode = WAL")   # permite webhook y sender a la vez
             c.executescript(SCHEMA)
+            columnas = {f[1] for f in c.execute("PRAGMA table_info(plantillas_propias)")}
+            for col in ("enlace_texto", "enlace_url"):             # bases creadas antes del botón con enlace
+                if col not in columnas:
+                    c.execute(f"ALTER TABLE plantillas_propias ADD COLUMN {col} TEXT")
             for clave, nombre in LISTAS_INICIALES.items():
                 c.execute("INSERT OR IGNORE INTO listas (clave, nombre, fecha_creacion) VALUES (?, ?, ?)",
                           (clave, nombre, self._ahora()))
@@ -211,12 +217,17 @@ class Database:
         if propias:
             import templates                     # aquí para no crear una importación circular
             for p in propias:
-                templates.registrar_propia(p["nombre"], p["titulo"], p["body"], bool(p["con_imagen"]))
+                enlace = (p["enlace_texto"], p["enlace_url"]) if p.get("enlace_url") else ()
+                templates.registrar_propia(p["nombre"], p["titulo"], p["body"], bool(p["con_imagen"]), enlace)
 
-    def guardar_plantilla_propia(self, nombre: str, titulo: str, body: str, con_imagen: bool, quien: str) -> None:
+    def guardar_plantilla_propia(self, nombre: str, titulo: str, body: str, con_imagen: bool, quien: str,
+                                 enlace: tuple = ()) -> None:
+        texto, url = enlace if enlace else (None, None)
         with self._conexion() as c:
-            c.execute("""INSERT INTO plantillas_propias (nombre, titulo, body, con_imagen, creada_por, fecha_creacion)
-                         VALUES (?, ?, ?, ?, ?, ?)""", (nombre, titulo, body, int(con_imagen), quien, self._ahora()))
+            c.execute("""INSERT INTO plantillas_propias (nombre, titulo, body, con_imagen, enlace_texto, enlace_url,
+                                                         creada_por, fecha_creacion)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                      (nombre, titulo, body, int(con_imagen), texto, url, quien, self._ahora()))
 
     def plantillas_propias(self) -> list[dict]:
         return self.consultar("SELECT * FROM plantillas_propias ORDER BY fecha_creacion DESC")

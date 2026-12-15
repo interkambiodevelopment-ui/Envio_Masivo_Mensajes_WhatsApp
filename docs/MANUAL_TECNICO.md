@@ -42,7 +42,7 @@ Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plant
 | Guardián | `guardian_agent.py` | Última revisión antes de **cada** mensaje: opt-in, baja, horario, cupo, regla de 7 días y freno. |
 | Programador | `scheduler_agent.py` | Reparte la lista en días según `MAX_POR_DIA`. |
 | Envío a Meta | `sender_agent.py`, `whatsapp_client.py` | Arma el mensaje, sube el flyer, reintenta y clasifica errores. |
-| Plantillas | `templates.py` | Textos permitidos y botones; crea plantillas en Meta. |
+| Plantillas | `templates.py` | Textos permitidos, botones de respuesta y botón con enlace (`enlace`); crea plantillas en Meta. |
 | Importación | `importer.py` | Lee CSV o Excel, normaliza celulares peruanos y genera la plantilla Excel. |
 | Datos | `database.py` | Esquema SQLite y todas las consultas. |
 | Usuarios | `usuarios.py` | Contraseñas (hash pbkdf2 de werkzeug) y bloqueo tras 5 intentos durante 15 minutos. |
@@ -73,6 +73,19 @@ Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plant
 6. **Listas de más de 180 personas:** se reparten en días, y **cada día hay que confirmar de nuevo**. El envío no sigue
    solo.
 
+### Botones de los mensajes
+
+| Tipo en Meta | Botón | Al enviar |
+|---|---|---|
+| `URL` (opcional, va primero) | Por ejemplo «Participar en el sorteo» → `https://gusanitolector.pe/sorteo/` | No lleva parámetros: la dirección es fija y forma parte de la plantilla aprobada. |
+| `QUICK_REPLY` | «No recibir más» (siempre) | Lleva el payload `BTN_NO_RECIBIR` en su **posición real** dentro de los botones. Con enlace, es el índice `1`. |
+
+- `WhatsAppClient.indices_botones_respuesta()` lee esas posiciones de la plantilla aprobada. Así el botón de baja
+  sigue funcionando aunque haya un botón con enlace antes.
+- `templates.validar_enlace()` exige un texto de 25 caracteres como máximo y una dirección `https://` sin espacios.
+- Meta no informa los clics en un botón con enlace: se miden con las estadísticas de la web de destino.
+- Si la dirección cambia, hay que crear otra plantilla.
+
 ### Protecciones
 
 | Regla | Dónde |
@@ -94,7 +107,7 @@ Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plant
 | `campañas` | Nombre, plantilla, oferta, vigencia, flyer, lista y estado (BORRADOR, PROGRAMADA, EN_CURSO, DETENIDA, COMPLETADA). |
 | `envios` | Un registro por cliente y campaña: estado, `message_id_meta` y fechas de envío, entrega y lectura. |
 | `listas` | Clave y nombre visible de cada lista. |
-| `plantillas_propias` | Mensajes creados desde la página (sección Mensajes). |
+| `plantillas_propias` | Mensajes creados desde la página (sección Mensajes), con su botón con enlace opcional (`enlace_texto`, `enlace_url`). Las columnas se agregan solas en bases antiguas. |
 | `ajustes` | Clave → número: campaña autorizada, latidos, presupuesto, tipo de cambio, respaldo diario… |
 | `actividad` | Quién hizo qué en la página: fecha, usuario, texto e IP. Guarda las últimas 50 000 filas. |
 | `registro_envio` | Registro que muestra Progreso. Guarda las últimas 2000 filas. |
@@ -224,7 +237,7 @@ disponible.
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-- Son 146 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Son 149 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
 - Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
   también con 3.9.
 
@@ -247,6 +260,7 @@ disponible.
 | «Plantilla no aprobada» | Meta aún no la aprueba o la pausó | Ver su estado en **Mensajes** o en WhatsApp Manager. |
 | Tildes como `\xf3` en `gusanito.log` | La salida de error de Passenger no usa UTF-8 | Solo es estético; el archivo es UTF-8. |
 | Error al crear un mensaje con flyer | Falta `APP_ID` en `.env` | Agregarlo y pulsar Restart. |
+| Meta rechaza un mensaje con botón con enlace | La página no abre o Meta la considera engañosa | Comprobar que la dirección abre bien en el celular y que el texto del mensaje coincide con lo que muestra la página. |
 
 ## 13. Referencias
 

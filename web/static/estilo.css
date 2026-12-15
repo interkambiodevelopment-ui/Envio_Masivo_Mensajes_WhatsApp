@@ -46,7 +46,7 @@ footer{max-width:1120px;margin:auto;padding:0 24px 28px;color:var(--suave);font-
 
 fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;gap:12px} legend{font-size:20px;font-weight:700;padding:0;margin-bottom:12px}
 .campo{display:grid;gap:6px} .campo>label,.etiqueta{font-weight:600}
-input[type=text],input[type=tel],select,textarea,input[type=date],input[type=search],input[type=file]{width:100%;min-height:46px;padding:10px 12px;border:1px solid #8fa196;border-radius:8px;font:inherit;background:#fff;color:inherit}
+input[type=text],input[type=url],input[type=tel],select,textarea,input[type=date],input[type=search],input[type=file]{width:100%;min-height:46px;padding:10px 12px;border:1px solid #8fa196;border-radius:8px;font:inherit;background:#fff;color:inherit}
 .opciones{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .opcion{position:relative;display:grid;align-content:start;gap:2px;padding:12px 14px;border:2px solid var(--linea);border-radius:10px;cursor:pointer}
 .opcion input{position:absolute;opacity:0} .opcion:hover{border-color:#8fb89b}

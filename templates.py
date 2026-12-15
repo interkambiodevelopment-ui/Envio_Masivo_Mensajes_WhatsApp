@@ -56,6 +56,7 @@ class PlantillaDef:
     botones: tuple = BOTONES       # botones de respuesta rápida, en el orden aprobado por Meta
     imagen: bool = True            # lleva el flyer arriba (HEADER de imagen)
     titulo: str = ""               # nombre para mostrar (las creadas desde la página)
+    enlace: tuple = ()             # botón que abre una página: (texto, https://...). Va antes de los otros
 
 
 PLANTILLAS: dict[str, PlantillaDef] = {
@@ -104,15 +105,38 @@ DATOS = (("[nombre]", "{{1}}"), ("[oferta]", "{{2}}"), ("[fecha]", "{{3}}"))
 EJEMPLO_PROPIAS = ("María", "2x1 en cuentos infantiles", "el domingo 29 de noviembre")
 
 
-def registrar_propia(nombre: str, titulo: str, body: str, imagen: bool) -> PlantillaDef:
+def registrar_propia(nombre: str, titulo: str, body: str, imagen: bool, enlace: tuple = ()) -> PlantillaDef:
     """La deja disponible para todo el programa (envío, guardián, webhook)."""
     import whatsapp_client
     d = PlantillaDef(nombre=nombre, body=body, ejemplo=EJEMPLO_PROPIAS, descripcion=titulo,
-                     aplica_regla_7_dias=True, botones=("No recibir más",), imagen=imagen, titulo=titulo)
+                     aplica_regla_7_dias=True, botones=("No recibir más",), imagen=imagen, titulo=titulo,
+                     enlace=tuple(enlace or ()))
     PLANTILLAS[nombre] = d
     config.PLANTILLAS_PERMITIDAS.add(nombre)
     whatsapp_client._VARIABLES_POR_PLANTILLA[nombre] = 3
     return d
+
+
+MAX_URL = 2000
+
+
+def validar_enlace(texto: str, url: str) -> tuple:
+    """Botón con enlace opcional. () si no se usa; (texto, url) limpio; PlantillaError si está mal."""
+    texto, url = " ".join((texto or "").split()), (url or "").strip()
+    if not texto and not url:
+        return ()
+    if not texto:
+        raise PlantillaError("Escribe el texto del botón con enlace, por ejemplo «Participar en el sorteo».")
+    if not url:
+        raise PlantillaError("Escribe la dirección del botón con enlace, por ejemplo https://gusanitolector.pe/sorteo/")
+    if len(texto) > MAX_BOTON:
+        raise PlantillaError(f"El texto del botón tiene {len(texto)} letras; WhatsApp permite hasta {MAX_BOTON}.")
+    if not re.fullmatch(r"https://[^\s/$.?#][^\s]*\.[^\s]+", url) or "{{" in url or len(url) > MAX_URL:
+        raise PlantillaError("La dirección del botón debe empezar con https:// y no tener espacios, "
+                             "por ejemplo https://gusanitolector.pe/sorteo/")
+    if texto.lower() == "no recibir más":
+        raise PlantillaError("Ese texto ya lo usa el botón para darse de baja. Elige otro.")
+    return (texto, url)
 
 
 def texto_a_body(texto: str) -> str:
@@ -195,6 +219,11 @@ def validar_definicion(d: PlantillaDef) -> list[str]:
         errores.append(f"El texto supera {MAX_BODY} caracteres.")
     if len(FOOTER_TEXTO) > MAX_FOOTER:
         errores.append(f"El footer supera {MAX_FOOTER} caracteres.")
+    if d.enlace:
+        try:
+            validar_enlace(*d.enlace)
+        except PlantillaError as e:
+            errores.append(str(e))
     for boton in d.botones:
         if boton not in _PAYLOAD_DE_BOTON:
             errores.append(f"El botón {boton!r} no tiene payload conocido.")
@@ -230,7 +259,8 @@ def construir_payload(nombre: str, header_handle: str, idioma: Optional[str] = N
              "example": {"body_text": [list(d.ejemplo)]}},
             {"type": "FOOTER", "text": FOOTER_TEXTO},
             {"type": "BUTTONS",
-             "buttons": [{"type": "QUICK_REPLY", "text": texto} for texto in d.botones]},
+             "buttons": ([{"type": "URL", "text": d.enlace[0], "url": d.enlace[1]}] if d.enlace else [])
+                        + [{"type": "QUICK_REPLY", "text": texto} for texto in d.botones]},
         ],
     }
 

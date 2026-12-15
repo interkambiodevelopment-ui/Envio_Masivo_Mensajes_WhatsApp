@@ -344,9 +344,15 @@ class WhatsAppClient:
                    for c in plantilla.get("components") or [])
 
     @staticmethod
-    def cantidad_botones_respuesta(plantilla: dict) -> int:
-        return sum(1 for c in plantilla.get("components") or [] if c.get("type") == "BUTTONS"
-                   for b in c.get("buttons") or [] if b.get("type") == "QUICK_REPLY")
+    def indices_botones_respuesta(plantilla: dict) -> list[int]:
+        """Posición de cada botón de respuesta dentro de TODOS los botones (un botón con enlace también
+        ocupa una posición, pero al enviar no lleva parámetros)."""
+        return [i for c in plantilla.get("components") or [] if c.get("type") == "BUTTONS"
+                for i, b in enumerate(c.get("buttons") or []) if b.get("type") == "QUICK_REPLY"]
+
+    @classmethod
+    def cantidad_botones_respuesta(cls, plantilla: dict) -> int:
+        return len(cls.indices_botones_respuesta(plantilla))
 
     # ------------------------------------------------------------ envío
     def enviar_plantilla_marketing(self, telefono: str, plantilla: str, variables: list,
@@ -376,7 +382,7 @@ class WhatsAppClient:
         payloads = list(payloads_botones or [])
         if len(payloads) != self.cantidad_botones_respuesta(aprobada):
             payloads = []
-        for indice, payload in enumerate(payloads):
+        for indice, payload in zip(self.indices_botones_respuesta(aprobada), payloads):
             componentes.append({"type": "button", "sub_type": "quick_reply", "index": str(indice),
                 "parameters": [{"type": "payload", "payload": str(payload)}]})
 

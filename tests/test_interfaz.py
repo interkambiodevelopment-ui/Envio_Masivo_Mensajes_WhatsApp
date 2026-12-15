@@ -502,6 +502,35 @@ class TestMensajes(Base):
         r = self.web.post("/mensajes/crear", data=self.datos)               # mismo nombre
         self.assertIn("Ya tienes un mensaje llamado", r.get_data(as_text=True))
 
+    def test_mensaje_con_boton_que_abre_una_pagina(self):
+        datos = {**self.datos, "titulo": "Sorteo", "enlace_texto": "Participar en el sorteo",
+                 "enlace_url": "https://gusanitolector.pe/sorteo/"}
+        self.assertEqual(self.web.post("/mensajes/crear", data=datos).status_code, 303)
+        botones = self.creadas[0]["components"][-1]["buttons"]
+        self.assertEqual(botones, [{"type": "URL", "text": "Participar en el sorteo",
+                                    "url": "https://gusanitolector.pe/sorteo/"},
+                                   {"type": "QUICK_REPLY", "text": "No recibir más"}])
+        fila = self.db.plantillas_propias()[0]
+        self.assertEqual((fila["enlace_texto"], fila["enlace_url"]),
+                         ("Participar en el sorteo", "https://gusanitolector.pe/sorteo/"))
+        templates.PLANTILLAS.pop("gusanito_sorteo")
+        Database()                                           # otro proceso lo vuelve a cargar con su botón
+        self.assertEqual(templates.PLANTILLAS["gusanito_sorteo"].enlace,
+                         ("Participar en el sorteo", "https://gusanitolector.pe/sorteo/"))
+        self.assertIn("https://gusanitolector.pe/sorteo/", self.web.get("/mensajes").get_data(as_text=True))
+        self.assertIn("«Participar en el sorteo» que abre", self.db.leer_actividad()[0]["texto"])
+
+    def test_boton_con_enlace_mal_escrito_no_se_manda_a_meta(self):
+        for texto, url, aviso in (("Sorteo", "gusanitolector.pe/sorteo", "https://"),
+                                  ("Sorteo", "http://gusanitolector.pe/sorteo/", "https://"),
+                                  ("", "https://gusanitolector.pe/sorteo/", "texto del botón"),
+                                  ("Sorteo", "", "dirección del botón"),
+                                  ("Participa ya en nuestro gran sorteo", "https://gusanitolector.pe/", "hasta 25")):
+            r = self.web.post("/mensajes/crear", data={**self.datos, "enlace_texto": texto, "enlace_url": url})
+            self.assertEqual(r.status_code, 400)
+            self.assertIn(aviso, r.get_data(as_text=True))
+        self.assertEqual(self.creadas, [])
+
     def test_solo_texto_no_pide_flyer(self):
         self.web.post("/mensajes/crear", data={**self.datos, "imagen": "no", "flyer": ""})
         self.assertEqual([c["type"] for c in self.creadas[0]["components"]], ["BODY", "FOOTER", "BUTTONS"])
@@ -750,6 +779,16 @@ class TestComponentes(unittest.TestCase):
                          ["header", "body"])
         self.assertEqual(self._componentes([{"type": "HEADER", "format": "IMAGE"}, {"type": "BODY"}, botones]),
                          ["header", "body", "button", "button"])
+
+    def test_con_boton_de_enlace_la_baja_usa_su_posicion_real(self):
+        cliente = WhatsAppClient(token="t", phone_number_id="1", waba_id="1")
+        cliente._plantillas_ok["plantilla_recordatorio_oferta"] = {"components": [
+            {"type": "BODY"}, {"type": "BUTTONS", "buttons": [{"type": "URL"}, {"type": "QUICK_REPLY"}]}]}
+        with mock.patch.object(cliente, "_request", return_value={"messages": [{"id": "w"}]}) as pedido:
+            cliente.enviar_plantilla_marketing("+51987654321", "plantilla_recordatorio_oferta", ["a", "b", "c"],
+                                               "M", payloads_botones=[config.PAYLOAD_NO_RECIBIR])
+        boton = pedido.call_args.kwargs["json"]["template"]["components"][-1]
+        self.assertEqual((boton["sub_type"], boton["index"]), ("quick_reply", "1"))   # el enlace es el 0
 
     def test_132018_detiene_la_campana(self):
         self.assertEqual(clasificar_error(132018)["accion"], "DETENER_CAMPANA")

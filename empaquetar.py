@@ -22,7 +22,7 @@ DESTINO = RAIZ / "gusanito_para_hosting.zip"
 ARCHIVOS = [
     "passenger_wsgi.py", "interfaz.py", "trabajador.py", "usuarios.py", "main.py", "config.py",
     "database.py", "sender_agent.py", "scheduler_agent.py", "guardian_agent.py", "whatsapp_client.py",
-    "webhook_server.py", "templates.py", "importer.py", "dashboard.py", "progreso.py", "tarea.sh", "requirements.txt",
+    "webhook_server.py", "reenvio_bot.py", "templates.py", "importer.py", "dashboard.py", "progreso.py", "tarea.sh", "requirements.txt",
     ".env.example", "INSTALAR_CPANEL.md", "README.md",
 ]
 CARPETAS = ["web", "flyers"]

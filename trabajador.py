@@ -241,3 +241,11 @@ if __name__ == "__main__":
     resultado = trabajar()
     if resultado not in ("SIN_TRABAJO", "OCUPADO"):       # el registro del cron no crece cada minuto
         print(time.strftime("%Y-%m-%d %H:%M"), resultado)
+    # Mensajes de clientes que el webhook no pudo pasarle al chatbot (proyecto aparte)
+    try:
+        import reenvio_bot
+        r = reenvio_bot.reintentar_pendientes(Database())
+        if r["entregados"] or r["descartados"]:
+            print(time.strftime("%Y-%m-%d %H:%M"), "REENVIO_BOT", r)
+    except Exception:
+        log.exception("Falló el reintento de reenvíos al chatbot")

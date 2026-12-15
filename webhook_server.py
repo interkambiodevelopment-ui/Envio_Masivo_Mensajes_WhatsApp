@@ -36,6 +36,7 @@ from typing import Optional
 from flask import Flask, Response, request
 
 import config
+import reenvio_bot
 from database import Database
 from guardian_agent import Guardian
 from scheduler_agent import enmascarar_telefono
@@ -101,6 +102,62 @@ def es_baja(texto) -> bool:
     return len(palabras) <= 6 and any(p in _TOKENS_BAJA for p in palabras)
 
 
+# Detección acotada: solo bajas explícitas. Se usa con quien no recibió una campaña hace poco, porque
+# esa persona suele estar conversando con el chatbot: "no quiero recibir el pedido en casa", "no me
+# envíen el libro a Surco" o "no gracias" no son bajas. (Misma regla que es_baja_bot del chatbot.)
+_BAJA_RELLENO = frozenset({
+    "POR", "FAVOR", "PORFA", "PORFAVOR", "PLS", "PLEASE", "GRACIAS", "YA", "OK", "AHORA", "MISMO",
+    "MAS", "YO", "QUIERO", "DESEO", "SOLICITO", "PIDO",
+})
+_BAJA_EXACTA = frozenset({
+    "STOP", "BAJA", "UNSUBSCRIBE", "DESUSCRIBIR", "DESUSCRIBIRME", "CANCELAR SUSCRIPCION",
+    "LA BAJA", "DAR DE BAJA", "DARME DE BAJA", "DENME DE BAJA",
+    "NO RECIBIR", "NO ME ESCRIBAN", "NO ME ESCRIBAS", "NO ME MOLESTEN", "NO MOLESTEN",
+    "NO ME ENVIEN", "NO ME MANDEN", "NO ME ENVIES", "NO ME MANDES",
+    "DEJEN DE ESCRIBIRME", "DEJEN DE MOLESTARME", "DEJEN DE MOLESTAR", "DEJEN DE ESCRIBIR",
+    "DEJEN DE ENVIARME", "DEJEN DE MANDARME",
+})
+_OBJETO_MENSAJES = (
+    r"(MENSAJES?|PROMOCIONES|PROMOS?|OFERTAS|PUBLICIDAD|NOTIFICACIONES|SPAM|CAMPANAS|"
+    r"WHATSAPPS?|WSPS?|NOVEDADES|ANUNCIOS|CADENAS)\b"
+)
+_DETERMINANTE = r"((SUS|TUS|SU|TU|ESTOS|ESOS|ESTAS|ESAS|LOS|LAS)\s+)?"
+_BAJA_FRASES = tuple(re.compile(p) for p in (
+    r"\b(DAR|DARME|DARNOS|DENME|DEME|DEN)\s+DE\s+BAJA\b",
+    r"\bNO\s+(QUIERO|DESEO|QUISIERA)\s+(SEGUIR\s+)?(RECIBIR|RECIBIENDO)\s+(MAS\s+)?"
+    + _DETERMINANTE + _OBJETO_MENSAJES,
+    r"\bNO\s+(QUIERO|DESEO|QUISIERA)\s+MAS\s+" + _DETERMINANTE + _OBJETO_MENSAJES,
+    r"\bNO\s+ME\s+(ENVIEN|MANDEN|ENVIES|MANDES|ESCRIBAN)\s+(MAS\s+)?" + _DETERMINANTE + _OBJETO_MENSAJES,
+    r"\b(DEJEN|DEJA|DEJAR)\s+DE\s+(ESCRIBIRME|MOLESTARME|ESCRIBIRNOS)\b",
+    r"\b(DEJEN|DEJA|DEJAR)\s+DE\s+(ENVIARME|MANDARME)\s+(MAS\s+)?" + _DETERMINANTE + _OBJETO_MENSAJES,
+    r"\b(QUITENME|SAQUENME|ELIMINENME|BORRENME|QUITAME|SACAME|ELIMINAME|BORRAME)\s+DE\s+"
+    r"(LA|SU|TU|SUS|ESTA|ESA)\s+(LISTA|LISTAS|BASE|DIFUSION)\b",
+))
+
+
+def es_baja_explicita(texto) -> bool:
+    """True solo si el mensaje es entero una orden de baja o nombra los mensajes, promociones o la lista."""
+    t = _normalizar_texto(texto)
+    if not t:
+        return False
+    if " ".join(p for p in t.split() if p not in _BAJA_RELLENO) in _BAJA_EXACTA:
+        return True
+    return any(r.search(t) for r in _BAJA_FRASES)
+
+
+def _pide_baja(db: Database, telefono: str, texto: str, payload: str) -> bool:
+    """
+    El botón «No recibir más» siempre es baja. Con texto, la detección amplia (es_baja) solo se usa si
+    esa persona recibió una campaña en las últimas VENTANA_BAJA_AMPLIA_HORAS, o si no se sabe su
+    teléfono; si no, solo cuentan las bajas explícitas.
+    """
+    if payload == config.PAYLOAD_NO_RECIBIR:
+        return True
+    if not telefono or db.recibio_campana_reciente(telefono, config.VENTANA_BAJA_AMPLIA_HORAS):
+        return es_baja(texto)
+    return es_baja_explicita(texto)
+
+
 def _a_e164(wa_id) -> str:
     if re.match(r"\s*[A-Za-z]{2}\.", str(wa_id or "")):   # ID de usuario de Meta (PE.123...), no un teléfono
         return ""
@@ -138,22 +195,23 @@ def _vincular(db: Database, user_id: str, telefono: str) -> None:
                     enmascarar_telefono(telefono), baja["envios_bloqueados"])
 
 
-def procesar_mensaje_entrante(db: Database, msg: dict) -> dict:
+def procesar_mensaje_entrante(db: Database, msg: dict, nombre_contacto: str = "") -> dict:
     telefono = _a_e164(msg.get("from"))
+    viene_telefono = bool(telefono)
     user_id = str(msg.get("from_user_id") or "").strip()
     texto, payload = _texto_y_payload(msg)
-    pide_baja = payload == config.PAYLOAD_NO_RECIBIR or es_baja(texto)
-    # Diagnóstico sin datos personales: ni el texto ni el número completo.
-    log.info("Mensaje entrante: tipo=%s | teléfono=%s | id de usuario=%s | con texto=%s | pide baja=%s",
-             msg.get("type"), enmascarar_telefono(telefono) if telefono else "NO VIENE",
-             "sí" if user_id else "no", "sí" if texto else "no",
-             "sí" if pide_baja else "no")
     if telefono:
         _vincular(db, user_id, telefono)
     elif user_id:
         telefono = db.telefono_de_usuario(user_id) or ""
-        if telefono:
-            log.info("Teléfono reconocido por su ID de usuario: %s", enmascarar_telefono(telefono))
+    pide_baja = _pide_baja(db, telefono, texto, payload)
+    # Diagnóstico sin datos personales: ni el texto ni el número completo.
+    log.info("Mensaje entrante: tipo=%s | teléfono=%s | id de usuario=%s | con texto=%s | pide baja=%s",
+             msg.get("type"), enmascarar_telefono(telefono) if viene_telefono else "NO VIENE",
+             "sí" if user_id else "no", "sí" if texto else "no",
+             "sí" if pide_baja else "no")
+    if telefono and not viene_telefono:
+        log.info("Teléfono reconocido por su ID de usuario: %s", enmascarar_telefono(telefono))
     if not telefono:
         # Meta omite el teléfono de quien usa nombre de usuario y no ha hablado antes con el negocio.
         if pide_baja:
@@ -169,17 +227,26 @@ def procesar_mensaje_entrante(db: Database, msg: dict) -> dict:
         return {"accion": "IGNORADO"}
     db.registrar_mensaje_entrante(telefono)          # abre la ventana de 24 h
 
-    if payload == config.PAYLOAD_VER_OFERTA and not es_baja(texto):
-        return {"accion": "INTERES", "telefono": telefono}
-
-    por_boton = payload == config.PAYLOAD_NO_RECIBIR
-    if por_boton or es_baja(texto):
+    if pide_baja:
+        por_boton = payload == config.PAYLOAD_NO_RECIBIR
         motivo = "BOTON_NO_RECIBIR" if por_boton else "TEXTO:" + _normalizar_texto(texto)[:30]
         resultado = db.marcar_opt_out(telefono, motivo)
         log.warning("BAJA registrada: %s (%s) | envíos pendientes bloqueados: %d",
                     enmascarar_telefono(telefono), motivo, resultado["envios_bloqueados"])
         return {"accion": "BAJA", "telefono": telefono, **resultado}
-    return {"accion": "MENSAJE", "telefono": telefono}
+
+    # Todo lo que no es baja le corresponde al chatbot: este sistema solo se lo pasa.
+    reenvio = {
+        "id": str(msg.get("id") or ""),
+        "telefono": telefono,
+        "nombre": nombre_contacto,
+        "tipo": str(msg.get("type") or ""),
+        "texto": texto,
+        "payload": payload,
+        "fecha": str(msg.get("timestamp") or ""),
+    }
+    accion = "INTERES" if payload == config.PAYLOAD_VER_OFERTA else "MENSAJE"
+    return {"accion": accion, "telefono": telefono, "reenvio": reenvio}
 
 
 def procesar_status(db: Database, st: dict) -> dict:
@@ -303,9 +370,10 @@ def _seguro(resumen: dict, funcion, *args) -> dict:
 
 
 def procesar_payload(db: Database, datos) -> dict:
-    resumen = {"statuses": 0, "mensajes": 0, "bajas": 0, "alertas": 0, "errores": 0}
+    resumen = {"statuses": 0, "mensajes": 0, "bajas": 0, "alertas": 0, "errores": 0, "al_bot": 0}
     if not isinstance(datos, dict) or datos.get("object") != "whatsapp_business_account":
         return resumen
+    para_bot: list[dict] = []
     for entrada in datos.get("entry") or []:
         for cambio in entrada.get("changes") or []:
             campo = cambio.get("field")
@@ -318,13 +386,20 @@ def procesar_payload(db: Database, datos) -> dict:
                 for st in valor.get("statuses") or []:
                     _seguro(resumen, procesar_status, db, st)
                     resumen["statuses"] += 1
+                nombres = {str(c.get("wa_id") or ""): str((c.get("profile") or {}).get("name") or "")
+                           for c in valor.get("contacts") or [] if isinstance(c, dict)}
                 for msg in valor.get("messages") or []:
-                    r = _seguro(resumen, procesar_mensaje_entrante, db, msg)
+                    nombre = nombres.get(str(msg.get("from") or ""), "")
+                    r = _seguro(resumen, procesar_mensaje_entrante, db, msg, nombre)
                     resumen["mensajes"] += 1
                     resumen["bajas"] += 1 if r.get("accion") == "BAJA" else 0
+                    if r.get("reenvio"):
+                        para_bot.append(r["reenvio"])
             else:
                 r = _seguro(resumen, procesar_alerta, db, str(campo), valor)
                 resumen["alertas"] += 1 if r.get("accion") == "ALERTA" else 0
+    if para_bot:
+        resumen["al_bot"] = reenvio_bot.reenviar(db, para_bot)
     return resumen
 
 

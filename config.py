@@ -173,6 +173,16 @@ DB_PATH = (BASE_DIR / _env_str("DB_PATH", "gusanito.db")).resolve()
 CARPETA_LOGS = BASE_DIR / "logs"
 CARPETA_DATOS = BASE_DIR / "datos"
 
+# Detección amplia de bajas ("No", "No gracias", "Cancelar"...) solo para quien recibió una campaña en
+# estas últimas horas. Fuera de ese plazo, quien escribe al número suele conversar con el chatbot, y
+# solo cuentan las bajas explícitas (STOP, "no quiero recibir mensajes", el botón "No recibir más").
+VENTANA_BAJA_AMPLIA_HORAS = _env_int("VENTANA_BAJA_AMPLIA_HORAS", 72, minimo=0, maximo=24 * 30)
+
+# Chatbot (proyecto aparte, mismo número): el webhook le reenvía los mensajes de clientes que no son
+# bajas. Vacío = no se reenvía nada. El secreto firma cada reenvío (HMAC-SHA256); el bot usa el mismo.
+BOT_REENVIO_URL = _env_str("BOT_REENVIO_URL").rstrip("/")
+BOT_REENVIO_SECRETO = _env_str("BOT_REENVIO_SECRETO")
+
 # Mensajes entrantes que se tratan como baja (se comparan en MAYÚSCULAS y sin tildes)
 PALABRAS_OPT_OUT = frozenset({
     "STOP", "NO", "BAJA", "NO QUIERO", "NO QUIERO MAS", "NO RECIBIR MAS", "CANCELAR",

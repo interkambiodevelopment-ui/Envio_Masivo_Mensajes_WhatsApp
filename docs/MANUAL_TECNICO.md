@@ -128,6 +128,21 @@ Reglas de Meta que se respetan:
 | Alerta de calidad del número o de la plantilla → la campaña queda `DETENIDA` | `webhook_server.py` |
 | Una baja nunca se revierte sola, ni al reimportar un Excel | `upsert_cliente`, `reactivar_cliente` (exige confirmación) |
 | Una baja sin teléfono (usuarios con nombre de usuario en WhatsApp) se guarda y se aplica cuando Meta informa el número | tabla `usuarios_meta` |
+| «No», «No gracias» o «Cancelar» solo son baja si la persona recibió una campaña en las últimas `VENTANA_BAJA_AMPLIA_HORAS` (72). Fuera de ese plazo solo cuentan las bajas explícitas («STOP», «no quiero recibir mensajes», «sáquenme de la lista») y el botón «No recibir más», porque quien escribe suele estar hablando con el chatbot | `webhook_server._pide_baja`, `es_baja_explicita` |
+
+### Mensajes para el chatbot
+
+El chatbot es **otro proyecto** (`ChatBot-Gusanito-Lector`), con su propia app en el hosting, su base y sus
+usuarios. Usa el mismo número, y Meta manda todo lo del número a este webhook, así que este sistema le pasa lo
+que le toca y nada más:
+
+- Procesa todo como siempre: entregas, lecturas, bajas y alertas.
+- Los mensajes de clientes que **no** son bajas se reenvían a `BOT_REENVIO_URL` (`reenvio_bot.py`), firmados con
+  HMAC-SHA256 y `BOT_REENVIO_SECRETO` en la cabecera `X-Firma-Reenvio`. Las bajas no se reenvían.
+- Si el bot no responde, el mensaje queda en `reenvios_bot` y el cron lo reintenta cada minuto, en orden, durante
+  20 horas. Un fallo del reenvío nunca afecta al webhook.
+- Los avisos de estado de los mensajes que manda el bot llegan aquí y se ignoran: no son de ninguna campaña y no
+  cuentan para el freno de emergencia.
 
 ## 4. Datos (SQLite, `gusanito.db`)
 
@@ -143,6 +158,7 @@ Reglas de Meta que se respetan:
 | `actividad` | Quién hizo qué en la página: fecha, usuario, texto e IP. Guarda las últimas 50 000 filas. |
 | `registro_envio` | Registro que muestra Progreso. Guarda las últimas 2000 filas. |
 | `log_errores` | Errores de Meta por campaña y envío. |
+| `reenvios_bot` | Mensajes de clientes para el chatbot que todavía no se le pudieron entregar. |
 | `usuarios_meta` | ID de usuario de WhatsApp → teléfono, y bajas pendientes de aplicar. |
 | `usuarios` | Cuentas de la página. Se crea desde `usuarios.py`. |
 
@@ -171,6 +187,8 @@ La plantilla con todos los nombres es [.env.example](../.env.example).
 | `HORARIO_INICIO`, `HORARIO_FIN`, `TIMEZONE` | 09:00–19:00, America/Lima. |
 | `DIAS_SIN_REPETIR_OFERTA` | Días antes de repetir una oferta a la misma persona (no menos de 7). |
 | `COSTO_MENSAJE_USD`, `TIPO_CAMBIO` | Valores para el cálculo de gastos. |
+| `VENTANA_BAJA_AMPLIA_HORAS` | Horas tras una campaña en que «No» o «No gracias» cuentan como baja (72; `0` = nunca). |
+| `BOT_REENVIO_URL`, `BOT_REENVIO_SECRETO` | A dónde reenviar al chatbot los mensajes de clientes, y el secreto que firma cada reenvío (**secreto**, el mismo en el bot). Vacíos = no se reenvía. |
 
 Después de cambiar `.env` en el hosting, pulsa **Restart** en Setup Python App.
 
@@ -268,7 +286,7 @@ disponible.
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-- Son 156 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Son 168 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
 - Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
   también con 3.9.
 
@@ -277,6 +295,7 @@ disponible.
 | `test_interfaz.py` | Página: listas, importación, envío, gastos, flyers, cuentas, actividad, `/tarea`. |
 | `test_guardian.py`, `test_scheduler.py`, `test_antiduplicados.py` | Reglas de envío, reparto por días y duplicados. |
 | `test_webhook.py` | Firma, estados, bajas con y sin teléfono, freno de emergencia. |
+| `test_reenvio_bot.py` | Bajas según haya campaña reciente; reenvío firmado al chatbot, cola y reintentos. |
 | `test_templates.py`, `test_normalizacion.py` | Plantillas y teléfonos. |
 
 ## 12. Problemas frecuentes

@@ -27,6 +27,8 @@ def fijar_valores_por_defecto(test) -> None:
         "DIAS_SIN_REPETIR_OFERTA": 7, "MIN_ENVIOS_PARA_TASA": 10,
         "UMBRAL_FALLOS": 0.10, "MAX_ERRORES_FRENO": 3, "TAMANO_LOTE": 45,
         "MODO_SERVIDOR": False,
+        # Sin reenvío al chatbot salvo en las pruebas que lo activan: ningún test hace un POST de verdad.
+        "VENTANA_BAJA_AMPLIA_HORAS": 72, "BOT_REENVIO_URL": "", "BOT_REENVIO_SECRETO": "",
         "DELAY_MIN_SEG": 45, "DELAY_MAX_SEG": 120, "PAUSA_MINUTOS": 15, "PAUSA_CADA_N": 45,
     }
     for nombre, valor in valores.items():

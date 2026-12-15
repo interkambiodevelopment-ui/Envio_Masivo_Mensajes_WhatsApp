@@ -93,6 +93,15 @@ CREATE TABLE IF NOT EXISTS usuarios_meta (
     fecha_actualizacion TEXT NOT NULL
 );
 
+-- Mensajes de clientes que hay que reenviar al chatbot y aún no se pudieron entregar
+CREATE TABLE IF NOT EXISTS reenvios_bot (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    cuerpo        TEXT    NOT NULL,
+    intentos      INTEGER NOT NULL DEFAULT 0,
+    ultimo_error  TEXT    NOT NULL DEFAULT '',
+    fecha         TEXT    NOT NULL
+);
+
 -- Rescata los STOP sin teléfono anotados antes de que existiera esta tabla
 INSERT OR IGNORE INTO usuarios_meta (user_id, baja_pendiente, fecha_baja, fecha_actualizacion)
     SELECT substr(detalle, 9), 'STOP_SIN_TELEFONO', fecha, fecha FROM log_errores
@@ -548,6 +557,37 @@ class Database:
         with self._conexion() as c:
             c.execute("UPDATE clientes SET ultimo_mensaje_entrante = ? WHERE telefono_e164 = ?",
                       (self._ahora(ahora), telefono_e164))
+
+    def recibio_campana_reciente(self, telefono_e164: str, horas: int,
+                                 ahora: Optional[datetime] = None) -> bool:
+        """True si a ese teléfono se le envió un mensaje de campaña en las últimas `horas`."""
+        if horas <= 0:
+            return False
+        desde = config.iso_utc((ahora or config.ahora_utc()) - timedelta(hours=horas))
+        return bool(self.consultar(
+            """SELECT 1 FROM envios e JOIN clientes c ON c.id = e.cliente_id
+               WHERE c.telefono_e164 = ? AND e.fecha_envio IS NOT NULL AND e.fecha_envio >= ?
+               LIMIT 1""",
+            (telefono_e164, desde),
+        ))
+
+    # ------------------------------------------------------------ reenvíos al chatbot
+    def guardar_reenvio_bot(self, cuerpo: str, ahora: Optional[datetime] = None) -> int:
+        with self._conexion() as c:
+            return c.execute("INSERT INTO reenvios_bot (cuerpo, fecha) VALUES (?, ?)",
+                             (cuerpo, self._ahora(ahora))).lastrowid
+
+    def reenvios_bot_pendientes(self, limite: int = 50) -> list[dict]:
+        return self.consultar("SELECT * FROM reenvios_bot ORDER BY id LIMIT ?", (max(1, int(limite)),))
+
+    def borrar_reenvio_bot(self, reenvio_id: int) -> None:
+        with self._conexion() as c:
+            c.execute("DELETE FROM reenvios_bot WHERE id = ?", (reenvio_id,))
+
+    def anotar_fallo_reenvio_bot(self, reenvio_id: int, error: str) -> None:
+        with self._conexion() as c:
+            c.execute("UPDATE reenvios_bot SET intentos = intentos + 1, ultimo_error = ? WHERE id = ?",
+                      (str(error)[:300], reenvio_id))
 
     def tiene_ventana_24h(self, cliente_id: int, ahora: Optional[datetime] = None) -> bool:
         cliente = self.obtener_cliente(cliente_id)

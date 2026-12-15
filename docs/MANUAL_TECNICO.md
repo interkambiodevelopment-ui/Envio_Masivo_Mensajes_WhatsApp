@@ -139,6 +139,9 @@ que le toca y nada más:
 - Procesa todo como siempre: entregas, lecturas, bajas y alertas.
 - Los mensajes de clientes que **no** son bajas se reenvían a `BOT_REENVIO_URL` (`reenvio_bot.py`), firmados con
   HMAC-SHA256 y `BOT_REENVIO_SECRETO` en la cabecera `X-Firma-Reenvio`. Las bajas no se reenvían.
+- Si es el botón «Ver oferta», el mensaje lleva además `"oferta": {"oferta", "vigencia"}` de la campaña en que se
+  pulsó (`oferta_de_envio`: por el `context.id` que manda Meta o, si no viene, la última campaña enviada a esa
+  persona). Así el bot muestra esa oferta. Este sistema no responde nada: solo informa cuál era.
 - Si el bot no responde, el mensaje queda en `reenvios_bot` y el cron lo reintenta cada minuto, en orden, durante
   20 horas. Un fallo del reenvío nunca afecta al webhook.
 - Los avisos de estado de los mensajes que manda el bot llegan aquí y se ignoran: no son de ninguna campaña y no

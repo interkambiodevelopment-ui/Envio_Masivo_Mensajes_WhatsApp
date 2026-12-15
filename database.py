@@ -571,6 +571,24 @@ class Database:
             (telefono_e164, desde),
         ))
 
+    def oferta_de_envio(self, message_id: str, telefono_e164: str) -> Optional[dict]:
+        """
+        Oferta y vigencia de la campaña en la que la persona pulsó "Ver oferta". Meta indica el mensaje
+        original (context.id); si no viene o no se encuentra, se usa la última campaña que se le envió.
+        """
+        filas = []
+        if message_id:
+            filas = self.consultar(
+                """SELECT ca.oferta, ca.vigencia FROM envios e JOIN "campañas" ca ON ca.id = e."campaña_id"
+                   WHERE e.message_id_meta = ? LIMIT 1""", (message_id,))
+        if not filas and telefono_e164:
+            filas = self.consultar(
+                """SELECT ca.oferta, ca.vigencia FROM envios e
+                   JOIN "campañas" ca ON ca.id = e."campaña_id" JOIN clientes c ON c.id = e.cliente_id
+                   WHERE c.telefono_e164 = ? AND e.fecha_envio IS NOT NULL
+                   ORDER BY e.fecha_envio DESC LIMIT 1""", (telefono_e164,))
+        return {"oferta": filas[0]["oferta"], "vigencia": filas[0]["vigencia"]} if filas else None
+
     # ------------------------------------------------------------ reenvíos al chatbot
     def guardar_reenvio_bot(self, cuerpo: str, ahora: Optional[datetime] = None) -> int:
         with self._conexion() as c:

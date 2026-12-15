@@ -246,6 +246,11 @@ def procesar_mensaje_entrante(db: Database, msg: dict, nombre_contacto: str = ""
         "fecha": str(msg.get("timestamp") or ""),
     }
     accion = "INTERES" if payload == config.PAYLOAD_VER_OFERTA else "MENSAJE"
+    if accion == "INTERES":
+        # El chatbot muestra la oferta en la que se pulsó el botón: solo le pasamos cuál era.
+        oferta = db.oferta_de_envio(str((msg.get("context") or {}).get("id") or ""), telefono)
+        if oferta:
+            reenvio["oferta"] = oferta
     return {"accion": accion, "telefono": telefono, "reenvio": reenvio}
 
 

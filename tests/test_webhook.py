@@ -168,6 +168,26 @@ class TestMensajesEntrantes(unittest.TestCase):
         self.assertEqual(wh.procesar_mensaje_entrante(self.db, msg)["accion"], "INTERES")
         self.assertEqual(self.db.obtener_cliente(self.cliente["id"])["opt_in"], 1)
 
+    def test_ver_oferta_le_pasa_al_bot_la_oferta_de_esa_campana(self):
+        otra = crear_campana(self.db, oferta="20% en libros de ciencia", vigencia="el 31 de diciembre",
+                             nombre="campana_ciencia")
+        self.db.marcar_enviado(self.envio_id, "wamid.CUENTOS", AHORA)
+        envio_ciencia = self.db.crear_envio_pendiente(self.cliente["id"], otra["id"])
+        self.db.marcar_enviado(envio_ciencia, "wamid.CIENCIA", AHORA)
+        boton = {"from": "51987654321", "type": "button",
+                 "button": {"text": "Ver oferta", "payload": config.PAYLOAD_VER_OFERTA}}
+
+        # Pulsó el botón en la primera promoción (Meta lo indica en context.id).
+        r = wh.procesar_mensaje_entrante(self.db, {**boton, "context": {"id": "wamid.CUENTOS"}})
+        self.assertEqual(r["reenvio"]["oferta"], {"oferta": self.campana["oferta"], "vigencia": self.campana["vigencia"]})
+
+        # Sin context.id: la última campaña que se le envió.
+        r = wh.procesar_mensaje_entrante(self.db, boton)
+        self.assertIn(r["reenvio"]["oferta"]["oferta"], (self.campana["oferta"], "20% en libros de ciencia"))
+
+        # Un mensaje normal no lleva oferta.
+        self.assertNotIn("oferta", wh.procesar_mensaje_entrante(self.db, self._texto("Hola"))["reenvio"])
+
     def test_mensaje_normal_abre_la_ventana_de_24_horas(self):
         self.assertFalse(self.db.tiene_ventana_24h(self.cliente["id"]))
         r = wh.procesar_mensaje_entrante(self.db, self._texto("Hola, ¿tienen cuentos de dinosaurios?"))

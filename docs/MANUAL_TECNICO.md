@@ -289,7 +289,7 @@ disponible.
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-- Son 168 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Son 170 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
 - Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
   también con 3.9.
 

@@ -192,7 +192,10 @@ Columnas del CSV o Excel (el orden no importa):
 | telefono | sí | 912345678, +51 912 345 678 |
 | opt_in | sí | TRUE o FALSE |
 | fecha_optin | no (muy recomendada) | 2026-10-18 o 18/10/2026 |
-| segmento | no | padres_compraron, clientes_nuevos, profesores, oferta_flyer (varios con `\|`) |
+
+La lista no va en el Excel: en la página, **Clientes → ¿A qué lista van estos clientes?** se elige al subir el
+archivo y todos entran a esa lista. Si el archivo trae una columna `segmento` antigua, la página la ignora; solo la
+usa la línea de comandos (`main.py importar`), con la clave de la lista (por ejemplo `clientes_nuevos`).
 
 **`opt_in = TRUE` solo para quienes te dieron su número aceptando recibir ofertas tuyas**
 (por ejemplo, en la feria o la tienda). Si lo dejas vacío, el cliente se guarda pero no recibe nada.

@@ -17,6 +17,7 @@ from __future__ import annotations
 import contextlib
 import hmac
 import io
+import json
 import logging
 import os
 import secrets
@@ -999,8 +1000,29 @@ def clientes_reactivar():
     return redirect(url_for("importar", hecho="reactivado"), 303)
 
 
-def _archivo_revision(rid: str) -> Path:
-    return config.CARPETA_DATOS / "revisiones" / f"{rid}.bin"
+def _archivo_revision(rid: str, extension: str = "bin") -> Path:
+    return config.CARPETA_DATOS / "revisiones" / f"{rid}.{extension}"
+
+
+def _correcciones(rid: str) -> dict:
+    """Lo corregido en la página hasta ahora + lo que llega en este formulario (campos c-FILA-CAMPO)."""
+    ruta = _archivo_revision(rid, "json")
+    try:
+        guardadas = json.loads(ruta.read_text(encoding="utf-8")) if ruta.is_file() else {}
+    except ValueError:
+        guardadas = {}
+    for clave, valor in request.form.items():
+        partes = clave.split("-")
+        if len(partes) == 3 and partes[0] == "c" and partes[1].isdigit() and partes[2] in ("nombre", "telefono", "opt_in"):
+            guardadas.setdefault(partes[1], {})[partes[2]] = valor.strip()[:80]
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(guardadas, ensure_ascii=False), encoding="utf-8")
+    return guardadas
+
+
+def _borrar_revision(rid: str) -> None:
+    for extension in ("bin", "json"):
+        _archivo_revision(rid, extension).unlink(missing_ok=True)
 
 
 @app.route("/importar", methods=["GET", "POST"])
@@ -1012,10 +1034,12 @@ def importar():
         archivo = request.files.get("archivo")
         revision = request.form.get("revision", "")
         lista = request.form.get("lista", "")
+        correcciones: dict = {}
         if archivo:
             nombre, datos = archivo.filename or "", archivo.read()
         elif revision and revision == session.get("revision") and _archivo_revision(revision).is_file():
             nombre, datos = session.get("revision_nombre", ""), _archivo_revision(revision).read_bytes()
+            correcciones = _correcciones(revision)
         else:
             nombre, datos = "", b""
         sufijo = Path(nombre).suffix.lower()
@@ -1029,17 +1053,21 @@ def importar():
                 ruta = Path(carpeta) / ("clientes" + sufijo)
                 ruta.write_bytes(datos)
                 try:
-                    resultado = importer.importar(ruta, aplicar=guardar, lista=lista or None)
+                    resultado = importer.importar(ruta, aplicar=guardar, lista=lista or None,
+                                                  correcciones=correcciones)
                     resultado.lista = Database().nombre_lista(lista) if lista else ""
                     resultado.archivo = nombre
                     if guardar:
                         _anotar(Database(), f"{session['usuario']} importó {nombre} a la lista «{resultado.lista}»: "
                                 f"{resultado.nuevos} nuevos, {resultado.actualizados} actualizados, "
-                                f"{resultado.rechazados} con errores.", progreso=False)
-                    anterior = session.pop("revision", None)
-                    if anterior:
-                        _archivo_revision(anterior).unlink(missing_ok=True)
-                    if not guardar:
+                                f"{resultado.rechazados} con errores"
+                                + (f" ({resultado.corregidas} filas corregidas en la página)" if resultado.corregidas
+                                   else "") + ".", progreso=False)
+                    if correcciones and not guardar:
+                        pass                                    # sigue la misma revisión, con sus correcciones
+                    elif (anterior := session.pop("revision", None)):
+                        _borrar_revision(anterior)
+                    if not guardar and not correcciones:
                         rid = secrets.token_urlsafe(12)
                         _archivo_revision(rid).parent.mkdir(parents=True, exist_ok=True)
                         _archivo_revision(rid).write_bytes(datos)

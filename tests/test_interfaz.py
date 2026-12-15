@@ -177,7 +177,7 @@ class TestInterfaz(Base):
         csv = io.BytesIO("nombre,telefono,opt_in\nEva,987654321,SI\nMal,123,SI\n".encode())
         texto = self.web.post("/importar", data={"token": self.TOKEN, "accion": "validar", "lista": "profesores",
                                                  "archivo": (csv, "c.csv")}).get_data(as_text=True)
-        self.assertIn("Guardar 1 cliente", texto)
+        self.assertIn("Guardar con mis cambios", texto)                   # «Mal» queda para corregir
         with self.web.session_transaction() as s:
             revision = s["revision"]
         datos = {"token": self.TOKEN, "accion": "importar", "revision": revision, "lista": "profesores"}
@@ -185,6 +185,40 @@ class TestInterfaz(Base):
         self.assertIsNotNone(self.db.obtener_cliente_por_telefono("+51987654321"))
         self.assertIn("ya no está disponible", self.web.post("/importar", data=datos).get_data(as_text=True))
         self.assertEqual(list((config.CARPETA_DATOS / "revisiones").iterdir()), [])     # no quedan copias
+
+    def test_corregir_filas_antes_de_guardar(self):
+        csv = io.BytesIO(("nombre,telefono,opt_in\nEva,987654321,SI\nCliente,912345678,SI\n"
+                          "G.Godiño cliente malraux,923456789,SI\nLuis,12,SI\nAna,934567890,\n"
+                          "Rosa,945678901,quizas\n").encode())
+        texto = self.web.post("/importar", data={"token": self.TOKEN, "accion": "validar", "lista": "profesores",
+                                                 "archivo": (csv, "c.csv")}).get_data(as_text=True)
+        self.assertIn("Revisa estas 5 filas", texto)                         # Eva está bien
+        for fila in (3, 4, 5, 6, 7):
+            self.assertIn(f'name="c-{fila}-nombre"', texto)
+        self.assertNotIn('name="c-2-nombre"', texto)
+        self.assertIn("Hola <b>Cliente</b>", texto)
+        with self.web.session_transaction() as s:
+            revision = s["revision"]
+        base = {"token": self.TOKEN, "revision": revision, "lista": "profesores"}
+        # primera ronda: el nombre genérico se deja vacío y se arregla el celular
+        texto = self.web.post("/importar", data={**base, "accion": "validar", "c-3-nombre": "",
+                                                 "c-5-telefono": "956789012"}).get_data(as_text=True)
+        self.assertIn("2 filas corregidas", texto)
+        self.assertIn("Revisa estas 3 filas", texto)
+        with self.web.session_transaction() as s:
+            self.assertEqual(s["revision"], revision)                       # sigue la misma revisión
+        # segunda ronda: las correcciones anteriores se mantienen
+        texto = self.web.post("/importar", data={**base, "accion": "importar", "c-4-nombre": "Gloria Godiño",
+                                                 "c-6-opt_in": "SI", "c-7-opt_in": "NO"}).get_data(as_text=True)
+        self.assertIn("Clientes guardados", texto)
+        cliente = self.db.obtener_cliente_por_telefono
+        self.assertEqual(cliente("+51912345678")["nombre"], "")
+        self.assertEqual(cliente("+51923456789")["nombre"], "Gloria Godiño")
+        self.assertIsNotNone(cliente("+51956789012"))
+        self.assertEqual(cliente("+51934567890")["opt_in"], 1)
+        self.assertEqual(cliente("+51945678901")["opt_in"], 0)
+        self.assertIn("5 filas corregidas en la página", self.db.leer_actividad()[0]["texto"])
+        self.assertEqual(list((config.CARPETA_DATOS / "revisiones").iterdir()), [])
 
     def test_progreso_muestra_cada_persona(self):
         cid = self.db.crear_campana("vieja", "plantilla_oferta_gusanito", "2x1", "hoy", flyer_path="flyers/f.jpg")

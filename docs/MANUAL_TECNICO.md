@@ -88,6 +88,15 @@ Usa la **API oficial de Meta** (WhatsApp Cloud API, versión `v26.0`), con plant
 - Meta no informa los clics en un botón con enlace: se miden con las estadísticas de la web de destino.
 - Si la dirección cambia, se edita la plantilla o se crea otra.
 
+### Corregir filas al importar
+
+- `importer.importar(..., correcciones=)` recibe `{fila: {nombre, telefono, opt_in}}` y lo aplica sobre lo leído del
+  archivo antes de validar. El Excel original no se modifica.
+- `ResultadoImport.revisar` lista las filas para corregir: celular u opt_in rechazados, nombres dudosos
+  (`importer.revisar_nombre`: palabras genéricas como «cliente», símbolos, nombres de empresa pegados) y opt_in vacío.
+- La página guarda lo corregido en `datos/revisiones/<id>.json`, junto a la copia del archivo (`<id>.bin`). Las dos
+  se borran al guardar. El historial de actividad indica cuántas filas se corrigieron.
+
 ### Ocultar, editar y eliminar mensajes
 
 | Acción | Ruta | Qué hace |
@@ -257,7 +266,7 @@ disponible.
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-- Son 153 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Son 154 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
 - Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
   también con 3.9.
 

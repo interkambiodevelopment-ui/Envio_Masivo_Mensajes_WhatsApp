@@ -11,12 +11,30 @@ busca en el WhatsApp del negocio quién escribió «STOP» a esta hora y dalo de
 {% else %}<div><b>{{ r.unicos_validos }}</b><span>Correctos</span></div><div><b>{{ r.con_opt_in }}</b><span>Aceptan mensajes</span></div><div><b>{{ r.duplicados }}</b><span>Repetidos</span></div>{% endif %}
 <div><b>{{ r.rechazados }}</b><span>Con errores</span></div></div>
 {% if r.sin_segmento %}<p class="aviso">{{ r.sin_segmento }} sin lista: solo recibirán envíos a «Todos».</p>{% endif %}
-{% if r.log_filas %}<div class="tabla"><table><tr><th>Fila</th><th>Nombre</th><th>Celular</th><th>Qué pasó</th></tr>
+{% if r.corregidas %}<p class="aviso bien">{{ r.corregidas }} {{ 'fila corregida' if r.corregidas == 1 else 'filas corregidas' }} aquí en la página (el Excel no cambia).</p>{% endif %}
+{% if r.log_filas and (r.aplicado or not r.revisar) %}<div class="tabla"><table><tr><th>Fila</th><th>Nombre</th><th>Celular</th><th>Qué pasó</th></tr>
 {% for x in r.log_filas[:200] %}<tr><td class="num">{{ x.fila }}</td><td>{{ x.nombre }}</td><td class="num">{{ x.telefono_original }}</td><td>{{ x.detalle or x.motivo }}</td></tr>{% endfor %}</table></div>{% endif %}
 {% if r.aplicado %}<div><a class="btn" href="/">Crear un envío</a></div>
-{% elif r.unicos_validos %}<form method="post" class="fila"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="revision" value="{{ revision }}"><input type="hidden" name="lista" value="{{ lista }}">
-<button class="btn" name="accion" value="importar">Guardar {{ r.unicos_validos }} {{ 'cliente' if r.unicos_validos == 1 else 'clientes' }}</button><span class="suave">Todavía no se guardó nada.</span></form>
-{% else %}<p class="aviso mal">No hay clientes correctos para guardar. Corrige el archivo y súbelo otra vez.</p>{% endif %}</section>{% endif %}
+{% else %}<form method="post" class="columna" id="corregir"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="revision" value="{{ revision }}"><input type="hidden" name="lista" value="{{ lista }}">
+{% if r.revisar %}<h3>Revisa estas {{ r.revisar|length }} filas antes de guardar</h3>
+<p class="suave chico">Corrígelas aquí mismo, sin tocar el Excel. Si no sabes el nombre, <b>déjalo vacío</b>: el mensaje dirá «Hola familia lectora».
+En <b>opt_in</b> pon <b>SI</b> solo si la persona aceptó recibir promociones.</p>
+<div class="tabla corregir"><table><tr><th>Fila</th><th>Nombre</th><th>Celular</th><th>opt_in</th><th>Saludo</th><th>Qué revisar</th></tr>
+{% for x in r.revisar[:300] %}<tr><td class="num">{{ x.fila }}</td>
+<td><input type="text" name="c-{{ x.fila }}-nombre" value="{{ x.nombre }}" maxlength="80" aria-label="Nombre de la fila {{ x.fila }}" class="{{ 'marcar' if x.campo == 'nombre' }}"></td>
+<td><input type="text" name="c-{{ x.fila }}-telefono" value="{{ x.telefono }}" maxlength="30" inputmode="tel" aria-label="Celular de la fila {{ x.fila }}" class="num {{ 'marcar' if x.campo == 'telefono' }}"></td>
+<td><select name="c-{{ x.fila }}-opt_in" aria-label="opt_in de la fila {{ x.fila }}" class="{{ 'marcar' if x.campo == 'opt_in' }}">
+<option value="SI" {% if x.opt_in == 'SI' %}selected{% endif %}>SI</option><option value="NO" {% if x.opt_in == 'NO' %}selected{% endif %}>NO</option>
+<option value="" {% if x.opt_in == '' %}selected{% endif %}>vacío</option>{% if x.opt_in not in ('SI', 'NO', '') %}<option value="{{ x.opt_in }}" selected>{{ x.opt_in }}</option>{% endif %}</select></td>
+<td class="saludo">Hola <b>{{ x.saludo }}</b></td><td class="chico">{{ x.motivo }}</td></tr>{% endfor %}</table></div>
+{% if r.revisar|length > 300 %}<p class="aviso chico">Se muestran las primeras 300. Corrige estas, pulsa «Revisar otra vez» y aparecerán las siguientes.</p>{% endif %}
+<div class="fila"><button type="button" class="btn sec chico" id="todos-si">Poner SI en los opt_in vacíos</button></div>
+{% if r.log_filas %}<details><summary class="chico">Ver el detalle de todas las filas ({{ r.log_filas|length }})</summary><div class="tabla"><table><tr><th>Fila</th><th>Nombre</th><th>Celular</th><th>Qué pasó</th></tr>
+{% for x in r.log_filas[:200] %}<tr><td class="num">{{ x.fila }}</td><td>{{ x.nombre }}</td><td class="num">{{ x.telefono_original }}</td><td>{{ x.detalle or x.motivo }}</td></tr>{% endfor %}</table></div></details>{% endif %}{% endif %}
+<div class="fila">{% if r.revisar %}<button class="btn sec" name="accion" value="validar">Revisar otra vez con mis cambios</button>{% endif %}
+{% if r.unicos_validos or r.revisar %}<button class="btn" name="accion" value="importar">{% if r.revisar %}Guardar con mis cambios{% else %}Guardar {{ r.unicos_validos }} {{ 'cliente' if r.unicos_validos == 1 else 'clientes' }}{% endif %}</button>{% endif %}
+<span class="suave">Todavía no se guardó nada.</span></div></form>
+{% if not r.unicos_validos and not r.revisar %}<p class="aviso mal">No hay clientes correctos para guardar. Corrige el archivo y súbelo otra vez.</p>{% endif %}{% endif %}</section>{% endif %}
 <section class="panel" id="listas"><h2>Tus listas</h2>
 <p class="suave">Una lista agrupa a quienes les escribes juntos, por ejemplo «Mamás del colegio San José». Una persona puede estar en varias listas.</p>
 <div class="tabla"><table><tr><th>Lista</th><th>Clientes</th><th></th></tr>
@@ -61,6 +79,22 @@ busca en el WhatsApp del negocio quién escribió «STOP» a esta hora y dalo de
 {% endblock %}
 {% block js %}<script>
 const b = document.getElementById('buscar');
+const cf = document.getElementById('corregir');
+if (cf) {
+  cf.addEventListener('input', e => {                 // saludo aproximado mientras escriben
+    if (!e.target.name || !e.target.name.endsWith('-nombre')) return;
+    const p = (e.target.value.trim().split(/\s+/)[0] || '').replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'-]/g, '');
+    e.target.closest('tr').querySelector('.saludo b').textContent =
+      p.length < 2 ? 'familia lectora' : p[0].toUpperCase() + p.slice(1).toLowerCase();
+  });
+  const todos = document.getElementById('todos-si');
+  if (todos) todos.addEventListener('click', async () => {
+    const vacios = [...cf.querySelectorAll('select[name$="-opt_in"]')].filter(s => s.value === '');
+    if (!vacios.length) return avisar('No hay opt_in vacíos en esta tabla.');
+    if (await preguntar(`Vas a poner SI a ${vacios.length} personas. Hazlo solo si TODAS aceptaron recibir promociones de Gusanito Lector.`,
+                        {si: 'Sí, todas aceptaron'})) vacios.forEach(s => s.value = 'SI');
+  });
+}
 if (b) b.addEventListener('input', () => { const q = b.value.trim().toLowerCase();
   for (const tr of document.getElementById('filas').rows) tr.hidden = !tr.textContent.toLowerCase().includes(q); });
 </script>{% endblock %}

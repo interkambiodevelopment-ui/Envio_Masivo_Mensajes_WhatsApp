@@ -142,3 +142,6 @@ textarea{resize:vertical;line-height:1.5}
 .acciones-msj{gap:6px;margin-top:6px} .acciones-msj form{margin:0}
 .btn.peligro-txt{color:var(--rojo)} .btn.peligro-txt:hover{border-color:var(--rojo)}
 .acciones-msj .btn{min-height:36px;padding:4px 14px} #tus-mensajes .tabla{max-height:none}
+.corregir input,.corregir select{min-height:38px;padding:4px 8px;width:100%;min-width:90px}
+.corregir td{vertical-align:middle} .corregir .marcar{border-color:#c9851a;background:#fff8e6}
+.corregir .saludo{white-space:nowrap}

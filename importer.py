@@ -167,6 +167,36 @@ def limpiar_nombre(valor) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[\r\n\t]+", " ", str(valor or ""))).strip()[:80]
 
 
+# Palabras que no son el nombre de una persona: «Hola Cliente» queda mal.
+_GENERICOS = {"cliente", "clientes", "client", "contacto", "usuario", "usuaria", "amigo", "amiga", "nuevo", "nueva",
+              "online", "tienda", "empresa", "negocio", "colegio", "libreria", "importaciones", "industrias",
+              "sac", "eirl", "srl", "sa", "sin", "nombre", "desconocido", "whatsapp", "numero", "celular",
+              "ventas", "pedido", "pedidos", "mayorista", "familia"}
+
+
+def revisar_nombre(nombre: str) -> str:
+    """Motivo para revisar el nombre (vacío si se ve bien). Un nombre vacío está bien: saluda «familia lectora»."""
+    import templates
+    nombre = limpiar_nombre(nombre)
+    if not nombre:
+        return ""
+    palabras = [quitar_tildes(t).lower().strip(".,:;-") for t in nombre.split()]
+    saludo = templates.nombre_para_saludo(nombre)
+    if saludo == templates.NOMBRE_FALLBACK:
+        return f"No parece un nombre: el mensaje dirá «Hola {saludo}»."
+    if any(p in _GENERICOS for p in palabras):
+        return "Parece una descripción, no un nombre."
+    tokens = nombre.split()
+    while len(tokens) > 1 and quitar_tildes(tokens[0]).lower().strip(".,:") in templates._TITULOS:
+        tokens.pop(0)                                    # «Sra. Rosa» saluda «Rosa»: está bien
+    primero = tokens[0]
+    if re.search(r"[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\-]", primero):
+        return "Tiene puntos, números o símbolos."
+    if re.search(r"[a-záéíóúñ][A-ZÁÉÍÓÚÑ]", primero):
+        return "Parece el nombre de una empresa."
+    return ""
+
+
 # ----------------------------------------------------------------------------
 # Lectura de archivos
 # ----------------------------------------------------------------------------
@@ -359,6 +389,8 @@ class ResultadoImport:
     aplicado: bool = False
     ruta_log: Optional[str] = None
     log_filas: list = field(default_factory=list)
+    revisar: list = field(default_factory=list)       # filas para corregir en la página antes de guardar
+    corregidas: int = 0
 
 
 def _clave_texto(texto) -> str:
@@ -395,17 +427,46 @@ def _anotar(res: ResultadoImport, tipo: str, fila: dict, motivo: str, detalle: s
     })
 
 
+def _para_revisar(res: ResultadoImport, fila: dict, motivo: str, campo: str) -> None:
+    import templates
+    nombre = limpiar_nombre(fila.get("nombre"))
+    opt_in = str(fila.get("opt_in") or "").strip()
+    try:
+        opt_in = ("SI" if parse_opt_in(opt_in) else "NO") if opt_in else ""
+    except ValueError:
+        pass                                              # se muestra tal cual para que lo cambien
+    res.revisar.append({"fila": fila.get("_fila", ""), "nombre": nombre, "telefono": str(fila.get("telefono") or ""),
+                        "opt_in": opt_in, "motivo": motivo, "campo": campo,
+                        "saludo": templates.nombre_para_saludo(nombre)})
+
+
+def aplicar_correcciones(filas: list[dict], correcciones: Optional[dict]) -> int:
+    """correcciones: {numero_de_fila: {"nombre"|"telefono"|"opt_in": valor}}. Devuelve cuántas filas cambiaron."""
+    cambiadas = 0
+    for fila in filas:
+        cambio = (correcciones or {}).get(fila["_fila"]) or (correcciones or {}).get(str(fila["_fila"]))
+        if not cambio:
+            continue
+        nuevo = {k: str(v).strip() for k, v in cambio.items() if k in ("nombre", "telefono", "opt_in")}
+        if any(fila.get(k, "") != v for k, v in nuevo.items()):
+            cambiadas += 1
+        fila.update(nuevo)
+    return cambiadas
+
+
 def importar(ruta, db: Optional[Database] = None, aplicar: bool = True,
-             lista: Optional[str] = None) -> ResultadoImport:
+             lista: Optional[str] = None, correcciones: Optional[dict] = None) -> ResultadoImport:
     """Importa clientes. Con aplicar=False solo valida y genera el log (no toca la base).
-    `lista`: todos los clientes del archivo se agregan a esa lista (y se ignora la columna segmento)."""
+    `lista`: todos los clientes del archivo se agregan a esa lista (y se ignora la columna segmento).
+    `correcciones`: cambios hechos en la página a filas del archivo (ver aplicar_correcciones)."""
     config.asegurar_carpetas()
     db = db or Database()                      # también carga las listas creadas en la página
     if lista and lista not in SEGMENTOS_VALIDOS:
         raise ArchivoInvalido("Esa lista ya no existe. Elige otra.")
     filas = leer_filas(ruta)
+    corregidas = aplicar_correcciones(filas, correcciones)
     por_nombre = _indice_listas(db)
-    res = ResultadoImport(archivo=str(ruta), total_filas=len(filas))
+    res = ResultadoImport(archivo=str(ruta), total_filas=len(filas), corregidas=corregidas)
     validos: dict[str, dict] = {}
 
     for fila in filas:
@@ -416,6 +477,7 @@ def importar(ruta, db: Optional[Database] = None, aplicar: bool = True,
             res.rechazados += 1
             _anotar(res, "RECHAZADO", fila, error.motivo,
                     MOTIVOS_TELEFONO.get(error.motivo, "") + (f" [{error.detalle}]" if error.detalle else ""))
+            _para_revisar(res, fila, MOTIVOS_TELEFONO.get(error.motivo, "Celular no válido."), "telefono")
             continue
         # 2) opt_in
         try:
@@ -423,6 +485,7 @@ def importar(ruta, db: Optional[Database] = None, aplicar: bool = True,
         except ValueError as error:
             res.rechazados += 1
             _anotar(res, "RECHAZADO", fila, "OPT_IN_INVALIDO", str(error))
+            _para_revisar(res, fila, f"En opt_in dice «{fila.get('opt_in')}»: elige SI o NO.", "opt_in")
             continue
         # 3) lista: la elegida en la página manda (una columna de lista en un Excel viejo se ignora).
         #    Sin lista elegida (línea de comandos) se usa la columna; una lista que no existe NO rechaza
@@ -456,6 +519,11 @@ def importar(ruta, db: Optional[Database] = None, aplicar: bool = True,
             _anotar(res, "DUPLICADO", fila, "DUPLICADO_EN_ARCHIVO", detalle)
             continue
 
+        motivo_nombre = revisar_nombre(nombre)
+        if motivo_nombre:
+            _para_revisar(res, fila, motivo_nombre, "nombre")
+        elif not str(fila.get("opt_in") or "").strip():
+            _para_revisar(res, fila, "opt_in vacío: se guarda pero no recibirá mensajes.", "opt_in")
         validos[telefono] = {"fila": fila["_fila"], "nombre": nombre, "opt_in": opt_in,
                              "segmentos": segmentos, "fecha": fecha}
 

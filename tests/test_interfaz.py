@@ -196,7 +196,7 @@ class TestInterfaz(Base):
         for fila in (3, 4, 5, 6, 7):
             self.assertIn(f'name="c-{fila}-nombre"', texto)
         self.assertNotIn('name="c-2-nombre"', texto)
-        self.assertIn("Hola <b>Cliente</b>", texto)
+        self.assertIn("Hola <b>👋</b>", texto)                       # «Cliente» no es un nombre
         with self.web.session_transaction() as s:
             revision = s["revision"]
         base = {"token": self.TOKEN, "revision": revision, "lista": "profesores"}

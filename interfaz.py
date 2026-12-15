@@ -1099,7 +1099,7 @@ def importar():
                    ver_nombre=nombres_listas.get(ver, ""), total_clientes=db.consultar(
                        "SELECT COUNT(*) AS n FROM clientes")[0]["n"],
                    lista=lista or request.args.get("lista", ""),
-                   revision=session.get("revision", ""), aceptan=sum(c["tono"] == "bien" for c in clientes))
+                   revision=session.get("revision", ""), no_son_nombres=sorted(templates.NO_SON_NOMBRES), aceptan=sum(c["tono"] == "bien" for c in clientes))
 
 
 @app.get("/plantilla-clientes")

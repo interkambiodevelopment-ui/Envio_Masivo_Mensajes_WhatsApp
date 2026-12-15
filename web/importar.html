@@ -17,7 +17,7 @@ busca en el WhatsApp del negocio quién escribió «STOP» a esta hora y dalo de
 {% if r.aplicado %}<div><a class="btn" href="/">Crear un envío</a></div>
 {% else %}<form method="post" class="columna" id="corregir"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="revision" value="{{ revision }}"><input type="hidden" name="lista" value="{{ lista }}">
 {% if r.revisar %}<h3>Revisa estas {{ r.revisar|length }} filas antes de guardar</h3>
-<p class="suave chico">Corrígelas aquí mismo, sin tocar el Excel. Si no sabes el nombre, <b>déjalo vacío</b>: el mensaje dirá «Hola familia lectora».
+<p class="suave chico">Corrígelas aquí mismo, sin tocar el Excel. Si no sabes el nombre, <b>déjalo vacío</b>: el mensaje dirá «Hola 👋». «Cliente» y parecidos también saludan «Hola 👋».
 En <b>opt_in</b> pon <b>SI</b> solo si la persona aceptó recibir promociones.</p>
 <div class="tabla corregir"><table><tr><th>Fila</th><th>Nombre</th><th>Celular</th><th>opt_in</th><th>Saludo</th><th>Qué revisar</th></tr>
 {% for x in r.revisar[:300] %}<tr><td class="num">{{ x.fila }}</td>
@@ -80,12 +80,15 @@ En <b>opt_in</b> pon <b>SI</b> solo si la persona aceptó recibir promociones.</
 {% block js %}<script>
 const b = document.getElementById('buscar');
 const cf = document.getElementById('corregir');
+const NO_SON = new Set({{ no_son_nombres|tojson }});
 if (cf) {
   cf.addEventListener('input', e => {                 // saludo aproximado mientras escriben
     if (!e.target.name || !e.target.name.endsWith('-nombre')) return;
-    const p = (e.target.value.trim().split(/\s+/)[0] || '').replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'-]/g, '');
+    const pal = e.target.value.trim().split(/\s+/).filter(Boolean);
+    const generico = pal.some(x => NO_SON.has(x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f.,:;-]/g, '')));
+    const p = (pal[0] || '').replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'-]/g, '');
     e.target.closest('tr').querySelector('.saludo b').textContent =
-      p.length < 2 ? 'familia lectora' : p[0].toUpperCase() + p.slice(1).toLowerCase();
+      generico || p.length < 2 ? '👋' : p[0].toUpperCase() + p.slice(1).toLowerCase();
   });
   const todos = document.getElementById('todos-si');
   if (todos) todos.addEventListener('click', async () => {

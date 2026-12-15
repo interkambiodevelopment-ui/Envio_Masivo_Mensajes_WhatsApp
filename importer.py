@@ -167,25 +167,15 @@ def limpiar_nombre(valor) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[\r\n\t]+", " ", str(valor or ""))).strip()[:80]
 
 
-# Palabras que no son el nombre de una persona: «Hola Cliente» queda mal.
-_GENERICOS = {"cliente", "clientes", "client", "contacto", "usuario", "usuaria", "amigo", "amiga", "nuevo", "nueva",
-              "online", "tienda", "empresa", "negocio", "colegio", "libreria", "importaciones", "industrias",
-              "sac", "eirl", "srl", "sa", "sin", "nombre", "desconocido", "whatsapp", "numero", "celular",
-              "ventas", "pedido", "pedidos", "mayorista", "familia"}
-
-
 def revisar_nombre(nombre: str) -> str:
-    """Motivo para revisar el nombre (vacío si se ve bien). Un nombre vacío está bien: saluda «familia lectora»."""
+    """Motivo para revisar el nombre (vacío si se ve bien). Un nombre vacío está bien: saluda «Hola 👋»."""
     import templates
     nombre = limpiar_nombre(nombre)
     if not nombre:
         return ""
-    palabras = [quitar_tildes(t).lower().strip(".,:;-") for t in nombre.split()]
     saludo = templates.nombre_para_saludo(nombre)
     if saludo == templates.NOMBRE_FALLBACK:
-        return f"No parece un nombre: el mensaje dirá «Hola {saludo}»."
-    if any(p in _GENERICOS for p in palabras):
-        return "Parece una descripción, no un nombre."
+        return f"No se usará como nombre: el mensaje dirá «Hola {saludo}». Si sabes el nombre, escríbelo."
     tokens = nombre.split()
     while len(tokens) > 1 and quitar_tildes(tokens[0]).lower().strip(".,:") in templates._TITULOS:
         tokens.pop(0)                                    # «Sra. Rosa» saluda «Rosa»: está bien

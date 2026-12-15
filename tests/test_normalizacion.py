@@ -81,9 +81,10 @@ class TestNombreParaSaludo(unittest.TestCase):
         self.assertEqual(nombre_para_saludo("Profesora Lucía"), "Lucía")
 
     def test_sin_nombre_usa_saludo_generico(self):
-        for valor in ("", None, "   ", "😀😀", "de la Cruz", "J"):
+        for valor in ("", None, "   ", "😀😀", "de la Cruz", "J", "Cliente", "cliente online", "CLIENTE 2"):
             with self.subTest(valor=valor):
                 self.assertEqual(nombre_para_saludo(valor), NOMBRE_FALLBACK)
+        self.assertEqual(NOMBRE_FALLBACK, "👋")                     # Meta no acepta el nombre vacío
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ log = logging.getLogger("templates")
 FOOTER_TEXTO = "Responde STOP si no quieres recibir ofertas"
 BOTONES = ("Ver oferta", "No recibir más")
 _PAYLOAD_DE_BOTON = {"Ver oferta": "PAYLOAD_VER_OFERTA", "No recibir más": "PAYLOAD_NO_RECIBIR"}
-NOMBRE_FALLBACK = "familia lectora"
+NOMBRE_FALLBACK = "👋"           # Meta no acepta el nombre vacío: sin nombre el saludo queda «Hola 👋»
 
 MAX_BODY = 1024
 MAX_FOOTER = 60
@@ -288,6 +288,11 @@ def json_exacto(nombre: str, header_handle: str = "<HEADER_HANDLE_DE_EJEMPLO>") 
 _TITULOS = {"prof", "profe", "profesor", "profesora", "sra", "sr", "srta", "mama", "papa",
             "miss", "teacher", "lic", "dra", "dr", "senora", "senor", "senorita"}
 _CONECTORES = {"de", "del", "la", "las", "los", "el", "y"}
+# Palabras que se ponen cuando no se sabe el nombre: con ellas se saluda como sin nombre («Hola 👋», no «Hola Cliente»).
+NO_SON_NOMBRES = {"cliente", "clientes", "client", "contacto", "usuario", "usuaria", "online", "tienda", "empresa",
+                  "negocio", "libreria", "importaciones", "industrias", "sac", "eirl", "srl", "sin", "nombre",
+                  "desconocido", "desconocida", "whatsapp", "numero", "celular", "ventas", "pedido", "pedidos",
+                  "mayorista", "familia", "nn", "xx", "xxx"}
 
 
 def _sin_tildes(texto: str) -> str:
@@ -296,12 +301,14 @@ def _sin_tildes(texto: str) -> str:
 
 def nombre_para_saludo(nombre: Optional[str]) -> str:
     """
-    'MARÍA DEL CARMEN López' -> 'María' | 'Prof. juan' -> 'Juan' | '' -> 'familia lectora'.
+    'MARÍA DEL CARMEN López' -> 'María' | 'Prof. juan' -> 'Juan' | '' o 'Cliente online' -> '👋'.
     Quita títulos, emojis y números; toma solo el primer nombre.
     """
     if not nombre:
         return NOMBRE_FALLBACK
     tokens = [t for t in re.split(r"\s+", nombre.strip()) if t]
+    if any(_sin_tildes(t).lower().strip(".,:;-") in NO_SON_NOMBRES for t in tokens):
+        return NOMBRE_FALLBACK
     while tokens and _sin_tildes(tokens[0]).lower().strip(".,:") in _TITULOS:
         tokens.pop(0)
     if not tokens:

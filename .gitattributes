@@ -1,2 +1,2 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# El cron de cPanel (Linux) no ejecuta scripts con saltos de línea de Windows
+*.sh text eol=lf

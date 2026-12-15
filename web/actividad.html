@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Actividad · Gusanito Lector{% endblock %}
+{% block contenido %}
+<div class="titulo"><a class="chico" href="/cuenta">← Mi cuenta</a><h1>Actividad</h1>
+<p class="suave">Quién entró y qué hizo: envíos, listas, clientes, flyers, mensajes y bajas. Lo más reciente arriba.</p></div>
+<section class="panel">
+<div class="fila ver-persona"><span class="chico">Ver:</span>
+<a class="chico" {% if not persona %}aria-current="page"{% endif %} href="/actividad">Todos</a>
+{% for p in personas %}<a class="chico" {% if p|lower == persona|lower %}aria-current="page"{% endif %} href="/actividad?persona={{ p|urlencode }}">{{ p }}</a>{% endfor %}</div>
+{% if dias %}<div class="actividad">
+{% for d in dias %}<h3>{{ d.dia }}</h3>
+<ol>{% for f in d.filas %}<li {% if f.alerta %}class="alerta"{% endif %}><time class="num suave">{{ f.hora }}</time>
+<span><b>{{ f.usuario or '—' }}</b> <span class="texto">{{ f.texto }}</span>{% if f.ip %} <span class="suave chico">· {{ f.ip }}</span>{% endif %}</span></li>{% endfor %}</ol>
+{% endfor %}</div>
+{% if siguiente %}<div><a class="btn sec" href="/actividad?{% if persona %}persona={{ persona|urlencode }}&{% endif %}antes={{ siguiente }}">Ver más antiguos</a></div>{% endif %}
+{% else %}<p class="suave">Todavía no hay actividad{% if persona %} de {{ persona }}{% endif %}.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="titulo"><h1>Mi cuenta</h1><p class="suave">Usuario: {{ usuario }}</p></div>
+{% if aviso %}<div class="aviso bien" role="status">{{ aviso }}</div>{% endif %}
+<section class="panel" style="max-width:520px"><h2>Cambiar contraseña</h2>
+<form method="post" class="columna"><input type="hidden" name="token" value="{{ token }}">
+<div class="campo"><label for="actual">Contraseña actual</label><input type="password" id="actual" name="actual" autocomplete="current-password" required></div>
+<div class="campo"><label for="nueva">Contraseña nueva (mínimo 8 caracteres)</label><input type="password" id="nueva" name="nueva" autocomplete="new-password" minlength="8" required></div>
+<div class="campo"><label for="repetir">Repítela</label><input type="password" id="repetir" name="repetir" autocomplete="new-password" minlength="8" required></div>
+<div><button class="btn">Guardar</button></div></form></section>
+<section class="panel" style="max-width:520px" id="personas"><div class="fila" style="justify-content:space-between"><h2>Personas que pueden entrar</h2><a class="btn sec chico" href="/actividad">Ver qué hizo cada una</a></div>
+<div class="tabla"><table><tr><th>Usuario</th><th>Última vez</th><th></th></tr>
+{% for p in personas %}<tr><td>{{ p.usuario }}</td><td class="chico">{{ p.ultimo_acceso[:10] if p.ultimo_acceso else 'Nunca' }}</td>
+<td>{% if p.usuario|lower != usuario|lower %}<form method="post" action="/usuarios/borrar" data-confirmar="¿Quitarle el acceso a {{ p.usuario }}? Ya no podrá entrar a la página." data-si="Quitar acceso" data-peligro><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="usuario" value="{{ p.usuario }}"><button class="enlace chico">Quitar</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
+<details><summary>Agregar a una persona</summary>
+<form method="post" action="/usuarios/agregar" class="columna"><input type="hidden" name="token" value="{{ token }}">
+<div class="campo"><label for="nuevo-usuario">Su usuario (sin espacios)</label><input type="text" id="nuevo-usuario" name="usuario" autocapitalize="none" maxlength="40" required></div>
+<div class="campo"><label for="nuevo-clave">Su contraseña (mínimo 8 caracteres)</label><input type="password" id="nuevo-clave" name="clave" autocomplete="new-password" minlength="8" required></div>
+<div class="campo"><label for="nuevo-repetir">Repítela</label><input type="password" id="nuevo-repetir" name="repetir" autocomplete="new-password" minlength="8" required></div>
+<div><button class="btn sec">Agregar</button></div>
+<p class="suave chico">Dale su usuario y contraseña en persona. Luego puede cambiar su contraseña en «Mi cuenta».</p></form></details></section>
+<section class="panel" style="max-width:520px"><h2>Revisión automática del servidor</h2>
+{% if cron_minutos is none %}<p class="aviso">Todavía no ha corrido nunca. Revisa la tarea programada (INSTALAR_CPANEL.md, paso 7).</p>
+{% elif cron_minutos <= 3 %}<p class="aviso bien">Funciona: corrió hace {{ cron_minutos }} min.</p>
+{% else %}<p class="aviso mal">No corre desde hace {{ cron_minutos }} min. Revisa la tarea cron (INSTALAR_CPANEL.md, paso 7).
+Mientras tanto, deja abierta la página Progreso durante los envíos.</p>{% endif %}
+<details><summary class="chico">Dirección para un servicio de tareas externo</summary>
+<p class="chico">Si el Cron de cPanel no funciona, pon esta dirección en cron-job.org para que la visite cada minuto. Es secreta: no la compartas.</p>
+<input type="text" readonly value="{{ url_tarea }}" onclick="this.select()" aria-label="Dirección secreta de la tarea"></details></section>
+<form method="post" action="/salir"><input type="hidden" name="token" value="{{ token }}"><button class="btn sec">Salir</button></form>
+{% endblock %}

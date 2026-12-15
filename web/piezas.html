@@ -1,0 +1,5 @@
+{% macro pasos(actual) %}<ol class="pasos">
+{% for t in ('Crea el mensaje', 'Revisa', 'Envía') %}<li {% if loop.index == actual %}aria-current="step"{% endif %}><span>{{ loop.index }}</span>{{ t }}</li>{% endfor %}
+</ol>{% endmacro %}
+{% macro ocultos(f, token) %}<input type="hidden" name="token" value="{{ token }}">
+{% for k, v in f.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}{% endmacro %}

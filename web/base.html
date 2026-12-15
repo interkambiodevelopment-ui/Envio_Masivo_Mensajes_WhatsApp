@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Gusanito Lector{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}"></head><body>
+<header class="cabecera"><div>
+<a class="marca" href="/">Gusanito Lector</a>
+{% if usuario %}<nav aria-label="Secciones">
+{% for ruta, texto in (('/', 'Nuevo envío'), ('/importar', 'Clientes'), ('/mensajes', 'Mensajes'), ('/progreso', 'Progreso'), ('/historial', 'Historial')) %}
+<a href="{{ ruta }}" {% if seccion == ruta %}aria-current="page"{% endif %}>{{ texto }}</a>{% endfor %}
+</nav>
+<a class="cuenta" href="/cuenta" {% if seccion == '/cuenta' %}aria-current="page"{% endif %}>{{ usuario }}</a>{% endif %}</div></header>
+<main>
+{% if error %}<div class="aviso mal" role="alert"><b>{{ error }}</b></div>{% endif %}
+{% block contenido %}{% endblock %}
+</main>
+<footer>Hora de Lima: {{ hora }}. Los mensajes solo salen de {{ horario }}.</footer>
+<dialog id="ventana" class="ventana" aria-labelledby="ventana-texto">
+<img id="ventana-img" alt="" hidden><p id="ventana-texto"></p>
+<div class="fila"><button type="button" class="btn sec" id="ventana-no">Cancelar</button><button type="button" class="btn" id="ventana-si">Aceptar</button></div>
+</dialog>
+<script>
+/* Ventanas propias de la app (en vez de los avisos del navegador). */
+function preguntar(texto, o = {}) {
+  const v = document.getElementById('ventana'), si = document.getElementById('ventana-si'),
+        no = document.getElementById('ventana-no'), img = document.getElementById('ventana-img');
+  document.getElementById('ventana-texto').textContent = texto;
+  si.textContent = o.si || 'Aceptar'; no.textContent = o.no || 'Cancelar'; no.hidden = !!o.soloAceptar;
+  si.className = 'btn' + (o.peligro ? ' peligro' : '');
+  img.hidden = !o.imagen; if (o.imagen) img.src = o.imagen;
+  return new Promise(listo => {
+    const fin = r => { v.close(); si.onclick = no.onclick = v.oncancel = null; listo(r); };
+    si.onclick = () => fin(true); no.onclick = () => fin(false);
+    v.oncancel = e => { e.preventDefault(); fin(false); };
+    v.onclick = e => { const r = v.getBoundingClientRect();
+      if (e.target === v && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) fin(false); };
+    v.showModal(); (o.peligro ? no : si).focus();
+  });
+}
+function avisar(texto) { return preguntar(texto, {si: 'Entendido', soloAceptar: true}); }
+document.addEventListener('submit', async e => {
+  const f = e.target;
+  if (!f.dataset.confirmar || f.dataset.confirmado) return;
+  e.preventDefault();
+  if (!await preguntar(f.dataset.confirmar, {si: f.dataset.si, no: f.dataset.no, peligro: 'peligro' in f.dataset})) return;
+  f.dataset.confirmado = '1'; f.requestSubmit ? f.requestSubmit(e.submitter || undefined) : f.submit();
+});
+</script>
+{% block js %}{% endblock %}
+</body></html>

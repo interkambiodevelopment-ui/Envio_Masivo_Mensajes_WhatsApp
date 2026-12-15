@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="titulo"><h1>Historial</h1><p class="suave">Abre un envío para ver a quién le llegó.</p></div>
+{% if aviso %}<p class="aviso bien">{{ aviso }}</p>{% endif %}
+<section class="panel" id="gastos"><h2>Gastos en mensajes</h2>
+<div class="cifras"><div><b>{{ gasto.hoy }}</b><span>Hoy: {{ gasto.hoy_n }} mensajes · {{ gasto.hoy_usd }}</span></div>
+<div><b>{{ gasto.mes }}</b><span>En {{ gasto.mes_nombre }}: {{ gasto.mes_n }} mensajes · {{ gasto.mes_usd }}</span></div>
+<div><b>{{ gasto.total }}</b><span>Desde el inicio · {{ gasto.total_usd }}</span></div></div>
+{% if gasto.presupuesto %}<div class="barra" role="progressbar" aria-label="Presupuesto usado" aria-valuenow="{{ gasto.pct }}" aria-valuemin="0" aria-valuemax="100"><div style="width:{{ gasto.pct }}%"></div></div>
+<p {% if gasto.pasado %}class="aviso mal"{% endif %}>{% if gasto.pasado %}Ya pasaste tu presupuesto de S/ {{ '%.2f'|format(gasto.presupuesto) }} para {{ gasto.mes_nombre }}.{% else %}Te quedan {{ gasto.queda }} de tu presupuesto de S/ {{ '%.2f'|format(gasto.presupuesto) }} para {{ gasto.mes_nombre }}.{% endif %}</p>{% endif %}
+<details><summary class="chico">Presupuesto mensual y tipo de cambio</summary>
+<form method="post" action="/presupuesto" class="fila"><input type="hidden" name="token" value="{{ token }}">
+<div class="campo"><label for="monto" class="chico">Presupuesto por mes en soles (0 para quitarlo)</label><input type="text" id="monto" name="monto" inputmode="decimal" value="{{ '%.2f'|format(gasto.presupuesto) if gasto.presupuesto else '' }}" placeholder="70"></div>
+<div class="campo"><label for="cambio" class="chico">Soles por dólar</label><input type="text" id="cambio" name="cambio" inputmode="decimal" value="{{ gasto.cambio }}"></div>
+<button class="btn sec">Guardar</button></form></details>
+<p class="suave chico">Es un cálculo aproximado: {{ gasto.tarifa }} por cada mensaje entregado (cuando Meta cobra), a S/ {{ gasto.cambio }} por dólar. El monto exacto
+está en WhatsApp Manager → Facturación. El presupuesto solo avisa: no detiene los envíos.</p></section>
+{% if filas %}<section class="panel"><div class="tabla"><table><tr><th>Envío</th><th>Estado</th><th>Enviados</th><th>Entregados</th><th>Leídos</th><th>Por enviar</th><th>No entregados</th><th>Costo aprox.</th></tr>
+{% for f in filas %}<tr><td><a href="{{ url_for('ver_progreso', id=f.id) }}"><b>{{ f.nombre }}</b></a><br><span class="suave chico">{{ f.oferta }}</span>
+{% if f.frenada %}<details><summary class="chico">Se detuvo por seguridad. ¿Reanudar?</summary>
+<p class="chico">Motivo: {{ f.motivo_detencion or 'sin detalle' }}. Reanuda solo si ya sabes por qué pasó y está resuelto.</p>
+<form method="post" action="/reanudar" class="columna"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="campana" value="{{ f.id }}">
+<div class="campo"><label for="r{{ f.id }}" class="chico">Escribe REANUDAR</label><input type="text" id="r{{ f.id }}" name="confirmacion" autocomplete="off" required></div>
+<div><button class="btn sec">Reanudar</button></div></form></details>{% endif %}</td><td><span class="marcaest {{ 'bien' if f.estado == 'COMPLETADA' else 'mal' if f.estado == 'DETENIDA' }}">{{ f.estado_texto }}</span></td>
+<td class="num">{{ f.enviados }} de {{ f.total }}</td><td class="num">{{ f.entregados }}</td><td class="num">{{ f.leidos }}</td><td class="num">{{ f.pendientes }}
+{% if f.pendientes and not f.en_curso %}<form method="post" action="/cancelar-pendientes" data-confirmar="Se quitarán los {{ f.pendientes }} mensajes que faltan de «{{ f.nombre }}». No se enviarán." data-si="Cancelar pendientes" data-no="Volver" data-peligro>
+<input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="campana" value="{{ f.id }}"><button class="enlace chico">Cancelar</button></form>{% endif %}</td>
+<td class="num">{{ f.fallidos }}</td><td class="num">{{ f.costo }}</td></tr>{% endfor %}
+</table></div></section>{% else %}<section class="panel"><p>Aún no has hecho envíos.</p><div><a class="btn" href="/">Crear el primero</a></div></section>{% endif %}
+{% endblock %}

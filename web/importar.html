@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="titulo"><h1>Clientes</h1><p class="suave">{{ total_clientes }} {{ 'cliente' if total_clientes == 1 else 'clientes' }} en total.</p></div>
+{% if hecho %}<p class="aviso {{ hecho[1] }}">{{ hecho[0] }}</p>{% endif %}
+{% if sin_telefono %}<section class="panel"><h2>Pidieron no recibir más, pero no sé quiénes son</h2>
+<p>WhatsApp no envió su número. Ya no les llegarán mensajes cuando WhatsApp lo informe, pero mientras tanto
+busca en el WhatsApp del negocio quién escribió «STOP» a esta hora y dalo de baja abajo:</p>
+<ul>{% for f in sin_telefono %}<li>{{ f }}</li>{% endfor %}</ul></section>{% endif %}
+{% if r %}<section class="panel" id="resultado"><h2>{% if r.aplicado %}Clientes guardados{% else %}Revisión de {{ r.archivo }}{% endif %}{% if r.lista %} en la lista «{{ r.lista }}»{% endif %}</h2>
+<div class="cifras">{% if r.aplicado %}<div><b>{{ r.nuevos }}</b><span>Nuevos</span></div><div><b>{{ r.actualizados }}</b><span>Actualizados</span></div><div><b>{{ r.bajas_respetadas }}</b><span>Siguen de baja</span></div>
+{% else %}<div><b>{{ r.unicos_validos }}</b><span>Correctos</span></div><div><b>{{ r.con_opt_in }}</b><span>Aceptan mensajes</span></div><div><b>{{ r.duplicados }}</b><span>Repetidos</span></div>{% endif %}
+<div><b>{{ r.rechazados }}</b><span>Con errores</span></div></div>
+{% if r.sin_segmento %}<p class="aviso">{{ r.sin_segmento }} sin lista: solo recibirán envíos a «Todos».</p>{% endif %}
+{% if r.log_filas %}<div class="tabla"><table><tr><th>Fila</th><th>Nombre</th><th>Celular</th><th>Qué pasó</th></tr>
+{% for x in r.log_filas[:200] %}<tr><td class="num">{{ x.fila }}</td><td>{{ x.nombre }}</td><td class="num">{{ x.telefono_original }}</td><td>{{ x.detalle or x.motivo }}</td></tr>{% endfor %}</table></div>{% endif %}
+{% if r.aplicado %}<div><a class="btn" href="/">Crear un envío</a></div>
+{% elif r.unicos_validos %}<form method="post" class="fila"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="revision" value="{{ revision }}"><input type="hidden" name="lista" value="{{ lista }}">
+<button class="btn" name="accion" value="importar">Guardar {{ r.unicos_validos }} {{ 'cliente' if r.unicos_validos == 1 else 'clientes' }}</button><span class="suave">Todavía no se guardó nada.</span></form>
+{% else %}<p class="aviso mal">No hay clientes correctos para guardar. Corrige el archivo y súbelo otra vez.</p>{% endif %}</section>{% endif %}
+<section class="panel" id="listas"><h2>Tus listas</h2>
+<p class="suave">Una lista agrupa a quienes les escribes juntos, por ejemplo «Mamás del colegio San José». Una persona puede estar en varias listas.</p>
+<div class="tabla"><table><tr><th>Lista</th><th>Clientes</th><th></th></tr>
+{% for l in listas %}<tr><td>{{ l.nombre }}</td><td class="num">{{ l.cantidad }}</td><td><div class="acciones">
+<a class="chico" href="/importar?ver={{ l.clave }}#tu-lista">Ver</a>
+<details><summary class="chico">Cambiar nombre</summary>
+<form method="post" action="/listas/renombrar" class="fila"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="lista" value="{{ l.clave }}">
+<input type="text" name="nombre" value="{{ l.nombre }}" maxlength="50" required aria-label="Nombre nuevo de {{ l.nombre }}"><button class="btn sec">Guardar</button></form></details>
+<form method="post" action="/listas/borrar" data-confirmar="¿Borrar la lista «{{ l.nombre }}»?{% if l.cantidad %} Sus {{ l.cantidad }} clientes NO se borran: siguen en tus clientes y en sus otras listas.{% endif %}" data-si="Borrar lista" data-peligro><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="lista" value="{{ l.clave }}"><button class="enlace chico">Borrar</button></form>
+</div></td></tr>{% endfor %}</table></div>
+<form method="post" action="/listas/crear" class="fila"><input type="hidden" name="token" value="{{ token }}">
+<div class="campo"><label for="nueva-lista">Nombre de la lista nueva</label><input type="text" id="nueva-lista" name="nombre" maxlength="50" placeholder="Mamás del colegio San José" required></div>
+<button class="btn sec">Crear lista</button></form></section>
+<section class="panel" id="subir"><h2>Agregar clientes desde Excel</h2>
+<div class="fila"><a class="btn sec" href="/plantilla-clientes">Descargar plantilla de Excel</a><span class="suave">Llena la hoja Clientes y guárdala. La hoja Instrucciones explica cada columna.</span></div>
+<form method="post" enctype="multipart/form-data" class="columna"><input type="hidden" name="token" value="{{ token }}">
+<div class="campo"><label for="lista">¿A qué lista van estos clientes?</label><select id="lista" name="lista" required>
+<option value="">Elige una lista</option>{% for l in listas %}<option value="{{ l.clave }}" {% if l.clave == lista %}selected{% endif %}>{{ l.nombre }}</option>{% endfor %}</select>
+<span class="suave chico">¿No está? Créala arriba en «Tus listas». Si alguien ya existía, se le agrega esta lista sin quitarle las otras.</span></div>
+<div class="campo"><label for="archivo">Tu archivo de Excel o CSV</label><input type="file" id="archivo" name="archivo" accept=".csv,.xlsx" required></div>
+<div><button class="btn" name="accion" value="validar">Revisar archivo</button></div></form></section>
+<section class="panel"><h2>Alguien pidió no recibir más mensajes</h2>
+<form method="post" action="/clientes/baja" class="columna" data-confirmar="Esta persona no recibirá más mensajes." data-si="Dar de baja" data-peligro>
+<input type="hidden" name="token" value="{{ token }}">
+<div class="campo"><label for="telefono">Su celular</label><input type="tel" id="telefono" name="telefono" placeholder="987654321" required></div>
+<div><button class="btn sec">Dar de baja</button></div></form>
+<p class="suave chico">Si escribe «STOP» por WhatsApp se da de baja solo. Esto es para quien lo pidió de otra forma.</p></section>
+<section class="panel" id="tu-lista"><h2>{% if ver %}Lista «{{ ver_nombre }}» ({{ clientes|length }}){% else %}Todos tus clientes ({{ clientes|length }}){% endif %}</h2>
+<div class="fila"><span class="chico">Ver:</span> <a class="chico" {% if not ver %}aria-current="page"{% endif %} href="/importar#tu-lista">Todos</a>
+{% for l in listas %}<a class="chico" {% if l.clave == ver %}aria-current="page"{% endif %} href="/importar?ver={{ l.clave }}#tu-lista">{{ l.nombre }}</a>{% endfor %}</div>
+{% if clientes %}<div class="campo"><label for="buscar">Buscar por nombre, celular o lista</label><input type="search" id="buscar"></div>
+<div class="tabla"><table><thead><tr><th>Nombre</th><th>Celular</th><th>Listas</th><th>Estado</th><th></th></tr></thead><tbody id="filas">
+{% for c in clientes %}<tr><td>{{ c.nombre }}</td><td class="num">{{ c.telefono_e164 }}</td><td>{{ c.grupo }}</td><td><span class="marcaest {{ c.tono }}">{{ c.estado_texto }}</span></td>
+<td>{% if c.estado == 'BAJA' %}<details><summary class="chico">Volver a activar</summary>
+<form method="post" action="/clientes/reactivar" class="columna"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="cliente" value="{{ c.id }}">
+<label class="chico"><input type="checkbox" name="pidio" value="si" required> Esta persona me pidió volver a recibir ofertas</label>
+<button class="btn sec">Activar</button></form></details>
+{% elif c.estado == 'ACTIVO' %}<form method="post" action="/clientes/baja" data-confirmar="{{ c.nombre }} no recibirá más mensajes." data-si="Dar de baja" data-peligro>
+<input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="cliente" value="{{ c.id }}"><button class="enlace chico">Dar de baja</button></form>{% endif %}
+{% if ver %}<form method="post" action="/listas/quitar"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="cliente" value="{{ c.id }}"><input type="hidden" name="lista" value="{{ ver }}"><button class="enlace chico gris">Quitar de esta lista</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="suave">Esta lista no tiene clientes. Súbelos con un Excel arriba.</p>{% endif %}</section>
+{% endblock %}
+{% block js %}<script>
+const b = document.getElementById('buscar');
+if (b) b.addEventListener('input', () => { const q = b.value.trim().toLowerCase();
+  for (const tr of document.getElementById('filas').rows) tr.hidden = !tr.textContent.toLowerCase().includes(q); });
+</script>{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block contenido %}
+<section class="panel" style="max-width:460px;margin:24px auto;width:100%">
+{% if sin_usuarios %}<h1>Crear la primera cuenta</h1>
+{% if con_codigo %}<p class="suave">Escribe el código de instalación que pusiste en el archivo <code>.env</code> del servidor
+(línea <code>CODIGO_INSTALACION</code>) y elige tu usuario y contraseña. Después podrás agregar a otras personas desde «Mi cuenta».</p>
+<form method="post" action="/primera-cuenta" class="columna"><input type="hidden" name="token" value="{{ token }}">
+<div class="campo"><label for="codigo">Código de instalación</label><input type="password" id="codigo" name="codigo" autocomplete="off" required autofocus></div>
+<div class="campo"><label for="usuario">Tu usuario</label><input type="text" id="usuario" name="usuario" autocomplete="username" autocapitalize="none" maxlength="40" required></div>
+<div class="campo"><label for="clave">Contraseña (mínimo 8 caracteres)</label><input type="password" id="clave" name="clave" autocomplete="new-password" minlength="8" required></div>
+<div class="campo"><label for="repetir">Repítela</label><input type="password" id="repetir" name="repetir" autocomplete="new-password" minlength="8" required></div>
+<div><button class="btn">Crear mi cuenta</button></div></form>
+{% else %}<p class="aviso">Todavía no hay cuentas. Para crear la primera, agrega al archivo <code>.env</code> del servidor una línea
+<code>CODIGO_INSTALACION=</code> con un código secreto de al menos 12 caracteres, reinicia la aplicación y vuelve a esta página.</p>{% endif %}
+{% else %}<h1>Entrar</h1>
+<form method="post" class="columna"><input type="hidden" name="token" value="{{ token }}">
+<div class="campo"><label for="usuario">Usuario</label><input type="text" id="usuario" name="usuario" autocomplete="username" autocapitalize="none" required autofocus></div>
+<div class="campo"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" autocomplete="current-password" required></div>
+<div><button class="btn">Entrar</button></div></form>{% endif %}</section>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="titulo"><h1>Mensajes</h1><p class="suave">Cada mensaje es una plantilla que Meta revisa antes de que puedas usarla. Crearla es gratis.</p></div>
+{% if hecho == 'creada' %}<p class="aviso bien">Listo: el mensaje se envió a Meta. Suele aprobarse en minutos, pero puede tardar hasta 24 horas. Cuando esté «Aprobada» aparecerá en Nuevo envío.</p>{% endif %}
+<div class="dos"><div class="columna">
+<section class="panel"><h2>Crear un mensaje nuevo</h2>
+<form method="post" action="/mensajes/crear" class="columna" id="formulario" data-confirmar="Se enviará a Meta para su aprobación. Ya no se podrá editar: si hay que cambiarlo, se crea otro." data-si="Enviar a Meta"><input type="hidden" name="token" value="{{ token }}">
+<div class="campo"><label for="titulo">Nombre del mensaje (solo lo ves tú)</label>
+<input type="text" id="titulo" name="titulo" value="{{ f.titulo }}" maxlength="50" placeholder="Oferta de fin de semana" required></div>
+<div class="campo"><label for="texto">Texto</label>
+<textarea id="texto" name="texto" rows="6" maxlength="1000" required placeholder="Hola [nombre] 🐛 Este fin de semana Gusanito Lector tiene [oferta]. Aprovecha hasta [fecha]. ¿Te separo alguno?">{{ f.texto }}</textarea>
+<span class="suave chico">Usa <b>[nombre]</b>, <b>[oferta]</b> y <b>[fecha]</b> una vez cada uno y en ese orden: se llenan solos al enviar.
+No empieces ni termines con uno de ellos.</span>
+<div class="fila"><button type="button" class="btn sec chico" data-dato="[nombre]">+ [nombre]</button><button type="button" class="btn sec chico" data-dato="[oferta]">+ [oferta]</button><button type="button" class="btn sec chico" data-dato="[fecha]">+ [fecha]</button></div></div>
+<fieldset><legend>¿Lleva flyer arriba?</legend><div class="opciones">
+<label class="opcion"><input type="radio" name="imagen" value="si" {% if f.imagen != 'no' %}checked{% endif %}><b>Con flyer</b><span class="suave chico">Cada envío usa el flyer que elijas ese día</span></label>
+<label class="opcion"><input type="radio" name="imagen" value="no" {% if f.imagen == 'no' %}checked{% endif %}><b>Solo texto</b></label></div></fieldset>
+<div class="campo" id="campo-flyer"><label for="flyer">Flyer de ejemplo para que Meta lo revise</label>
+<select id="flyer" name="flyer">{% for x in flyers %}<option value="{{ x }}" {% if x == f.flyer %}selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+{% if sin_app_id %}<span class="aviso mal chico">Falta APP_ID en el archivo .env: sin él no se pueden crear mensajes con flyer.</span>{% endif %}</div>
+<p class="suave chico">Siempre se agregan el pie «{{ pie }}» y el botón «No recibir más», para que quien no quiera más ofertas se dé de baja solo.</p>
+<div><button class="btn">Enviar a Meta para aprobación</button></div>
+</form></section>
+<section class="panel"><h2>Tus mensajes</h2>
+<div class="tabla"><table><tr><th>Mensaje</th><th>Estado en Meta</th></tr>
+{% for x in filas %}<tr><td><b>{{ x.titulo }}</b><br><span class="suave chico">{{ 'Con flyer' if x.imagen else 'Solo texto' }}{% if x.botones %} · botón «No recibir más»{% endif %}</span>
+<details><summary class="chico">Ver texto</summary><p class="chico" style="white-space:pre-wrap">{{ x.texto }}</p></details></td>
+<td><span class="marcaest {{ x.tono }}">{{ x.estado }}</span></td></tr>{% endfor %}</table></div>
+<p class="suave chico">Si Meta rechaza un mensaje, crea otro con el texto corregido y otro nombre.</p></section>
+</div>
+<aside class="columna fijo"><h2>Así lo verá tu cliente</h2>
+<div class="chat"><div class="burbuja"><img id="foto" alt="Flyer de ejemplo"><p id="vista"></p><p class="pie">{{ pie }}</p></div>
+<div class="botones-chat"><span>↩ No recibir más</span></div></div>
+<p class="suave chico">Ejemplo con María, «2x1 en cuentos infantiles» y «el domingo 29 de noviembre».</p></aside></div>
+{% endblock %}
+{% block js %}<script>
+const $ = id => document.getElementById(id);
+const EJ = {'[nombre]': 'María', '[oferta]': '2x1 en cuentos infantiles', '[fecha]': 'el domingo 29 de noviembre'};
+function vista(){
+  const t = $('texto').value.trim();
+  $('vista').textContent = t ? t.replace(/\[(nombre|oferta|fecha)\]/gi, m => EJ[m.toLowerCase()]) : 'Escribe el texto a la izquierda.';
+  const con = document.querySelector('[name=imagen]:checked').value !== 'no';
+  $('campo-flyer').hidden = !con; $('foto').hidden = !con || !$('flyer').value;
+  if ($('flyer').value) $('foto').src = '/flyer/' + encodeURIComponent($('flyer').value);
+}
+document.querySelectorAll('[data-dato]').forEach(b => b.addEventListener('click', () => {
+  const t = $('texto'), i = t.selectionStart ?? t.value.length;
+  t.value = t.value.slice(0, i) + b.dataset.dato + t.value.slice(t.selectionEnd ?? i); t.focus(); vista();
+}));
+$('formulario').addEventListener('input', vista); window.addEventListener('pageshow', vista); vista();
+</script>{% endblock %}

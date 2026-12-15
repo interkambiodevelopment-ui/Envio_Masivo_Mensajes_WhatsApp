@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block contenido %}
+{% if seccion == '/historial' %}<p><a href="/historial">&larr; Volver al historial</a></p>{% endif %}
+<div class="titulo"><h1 id="titular">Cargando...</h1><p class="suave" id="nombre"></p></div>
+<section class="panel" id="vacio" hidden><p>Cuando confirmes un envío, aquí verás cómo avanza, persona por persona.</p>
+<div class="fila"><a class="btn" href="/">Nuevo envío</a><a class="btn sec" href="/historial">Ver envíos anteriores</a></div></section>
+<div class="aviso mal" id="motivo" hidden></div>
+<div class="aviso" id="aviso" hidden></div>
+<section class="panel" id="cifras"><div class="barra" role="progressbar" aria-label="Avance del envío" aria-valuemin="0" aria-valuemax="100" id="marco"><div id="barra"></div></div>
+<div class="cifras"><div><b id="enviados">0</b><span>Enviados</span></div><div><b id="entregados">0</b><span>Entregados</span></div><div><b id="leidos">0</b><span>Leídos</span></div>
+<div><b id="pendientes">0</b><span>Por enviar</span></div><div><b id="fallidos">0</b><span>No entregados</span></div><div><b id="bloqueados">0</b><span>Omitidos</span></div>
+<div><b id="costo">US$ 0.00</b><span>Costo aprox.</span></div></div>
+<form method="post" action="/detener" id="detener" class="fila" hidden><input type="hidden" name="token" value="{{ token }}">
+<button class="btn rojo">Detener por hoy</button><span class="suave">Lo que falta queda para mañana. Puedes cerrar esta página: el envío sigue en el servidor.</span></form></section>
+<section class="panel" id="lista" hidden><h2>Persona por persona</h2><div class="tabla"><table><thead><tr><th>Nombre</th><th>Celular</th><th>Estado</th></tr></thead><tbody id="filas"></tbody></table></div>
+<p class="suave chico">«Leído» solo aparece si la persona tiene activadas las confirmaciones de lectura.</p></section>
+<details id="detalle"><summary>Ver registro técnico</summary><pre id="log"></pre></details>
+{% endblock %}
+{% block js %}<script>
+const $ = id => document.getElementById(id);
+let previo = '';
+async function actualizar(){
+  try {
+    const r = await fetch('/api/estado' + location.search);
+    if (r.status === 401) { location.href = '/entrar'; return; }
+    const d = await r.json();
+    $('titular').textContent = d.titular;
+    $('nombre').textContent = d.campana === '-' ? '' : d.campana + (d.lista ? ' · ' + d.lista : '');
+    $('vacio').hidden = !d.vacio; $('cifras').hidden = d.vacio;
+    for (const k of ['enviados','entregados','leidos','pendientes','fallidos','bloqueados','costo']) $(k).textContent = d[k];
+    $('barra').style.width = d.pct + '%'; $('marco').setAttribute('aria-valuenow', d.pct);
+    $('detener').hidden = !d.activo;
+    $('motivo').hidden = !d.motivo; $('motivo').textContent = d.motivo;
+    $('aviso').hidden = !d.aviso; $('aviso').textContent = d.aviso;
+    const firma = JSON.stringify(d.personas);
+    if (firma !== previo) {
+      previo = firma; $('lista').hidden = !d.personas.length;
+      $('filas').replaceChildren(...d.personas.map(p => {
+        const tr = document.createElement('tr');
+        for (const v of [p.nombre, p.telefono]) tr.insertCell().textContent = v;
+        const s = document.createElement('span'); s.className = 'marcaest ' + p.tono; s.textContent = p.estado;
+        tr.insertCell().append(s); return tr;
+      }));
+    }
+    const texto = d.lineas.join('\n'); $('detalle').hidden = !texto;
+    if ($('log').textContent !== texto) { $('log').textContent = texto; $('log').scrollTop = $('log').scrollHeight; }
+  } catch (e) { $('titular').textContent = 'Sin conexión con el servidor. Revisa tu internet.'; }
+  setTimeout(actualizar, 2000);
+}
+actualizar();
+</script>{% endblock %}

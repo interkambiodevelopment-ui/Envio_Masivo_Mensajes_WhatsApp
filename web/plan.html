@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% import "piezas.html" as p %}
+{% block contenido %}
+<div class="titulo"><h1>{% if not listo %}Todavía no se puede enviar{% elif not hoy_n %}Hoy no sale ningún mensaje{% elif hoy_n == 1 %}Se enviará a 1 persona hoy{% else %}Se enviará a {{ hoy_n }} personas hoy{% endif %}</h1>{{ p.pasos(2) }}</div>
+{% if problemas %}<div class="aviso mal" role="alert"><b>Qué hay que resolver</b><ul>{% for x in problemas %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+{% if avisos %}<div class="aviso"><b>Ten en cuenta</b><ul>{% for x in avisos %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="dos"><div class="columna">
+{% if personas %}<section class="panel"><h2>Quiénes lo recibirán ({{ personas|length }})</h2>
+{% if dias|length > 1 or (dias and not hoy_n) %}<ul>{% for d in dias %}<li>{{ d }}</li>{% endfor %}</ul>
+<p class="suave">Cada día tienes que volver a abrir este envío y confirmarlo. No continúa solo.</p>{% endif %}
+<div class="tabla"><table><tr><th>Nombre</th><th>Celular</th></tr>
+{% for x in personas[:300] %}<tr><td>{{ x.nombre }}</td><td class="num">{{ x.telefono }}</td></tr>{% endfor %}</table></div>
+{% if personas|length > 300 %}<p class="suave">Se muestran los primeros 300.</p>{% endif %}</section>{% endif %}
+{% if excluidos %}<section class="panel"><h2>No lo recibirán ({{ excluidos|length }})</h2><div class="tabla"><table><tr><th>Nombre</th><th>Motivo</th></tr>
+{% for x in excluidos[:300] %}<tr><td>{{ x.nombre }}</td><td>{{ x.motivo }}</td></tr>{% endfor %}</table></div></section>{% endif %}
+{% if listo %}<section class="panel"><h2>{{ 'Confirma el envío' if hoy_n else 'Confirma la programación' }}</h2>
+<p>{% if hoy_n %}Son mensajes reales y Meta cobra cada mensaje de marketing entregado. El envío lo hace el servidor: puedes cerrar esta página cuando quieras.{% else %}Quedará guardado para los días indicados arriba.{% endif %}</p>
+<form method="post" action="/enviar" class="columna">{{ p.ocultos(f, token) }}<input type="hidden" name="hoy_n" value="{{ hoy_n }}">
+<div class="campo"><label for="confirmacion">Escribe ENVIAR para confirmar</label><input type="text" id="confirmacion" name="confirmacion" autocomplete="off" required></div>
+<div><button class="btn">{% if not hoy_n %}Programar{% elif hoy_n == 1 %}Enviar a 1 persona{% else %}Enviar a {{ hoy_n }} personas{% endif %}</button></div></form></section>{% endif %}
+{% if existe %}<div><a class="btn sec" href="/">Volver</a></div>{% else %}<form method="get" action="/">{% for k, v in f.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button class="btn sec">Volver y corregir</button></form>{% endif %}
+<details><summary>Ver detalle técnico</summary><pre>{{ salida }}</pre></details>
+</div><aside class="columna fijo"><h2>Mensaje</h2><div class="chat"><div class="burbuja">
+{% if foto %}<img src="{{ url_for('flyer', nombre=foto) }}" alt="Flyer del envío">{% endif %}<p>{{ mensaje }}</p></div></div></aside></div>
+{% endblock %}

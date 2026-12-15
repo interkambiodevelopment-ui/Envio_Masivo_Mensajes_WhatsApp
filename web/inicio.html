@@ -1,0 +1,122 @@
+{% extends "base.html" %}{% import "piezas.html" as p %}
+{% block contenido %}
+<div class="titulo"><h1>Nuevo envío</h1>{{ p.pasos(1) }}
+<p class="suave chico">Gastado en {{ gasto.mes_nombre }}: <b>{{ gasto.mes }}</b> ({{ gasto.mes_usd }}) aprox. ({{ gasto.mes_n }} {{ 'mensaje entregado' if gasto.mes_n == 1 else 'mensajes entregados' }}).
+{% if gasto.presupuesto %}Te quedan {{ gasto.queda }} de tu presupuesto.{% endif %} <a href="/historial#gastos">Ver gastos</a></p></div>
+{% if abiertas %}<section class="panel"><h2>Envíos sin terminar</h2>
+{% for c in abiertas %}<div class="fila"><form method="post" action="/plan">{{ p.ocultos(c.datos, token) }}<button class="btn sec">Revisar y continuar</button></form>
+<span><b>{{ c.datos.campana }}</b><br><span class="suave">{{ c.pendientes }} pendientes. {{ c.estado_texto }}</span></span></div>{% endfor %}</section>{% endif %}
+<form method="post" action="/plan" class="dos" id="formulario">
+<input type="hidden" name="token" value="{{ token }}">
+<div class="columna">
+<section class="panel"><fieldset><legend>¿A quién le escribes?</legend><div class="opciones">
+{% for s in segmentos %}<label class="opcion"><input type="radio" name="segmento" value="{{ s.valor }}" required
+ {% if s.valor == f.segmento %}checked{% endif %}><b>{{ s.texto }}</b>
+<span class="suave chico">{{ s.cantidad }} {{ 'persona' if s.cantidad == 1 else 'personas' }}</span></label>{% endfor %}
+</div></fieldset><p class="suave chico">Solo se cuentan quienes aceptaron recibir mensajes.
+{% if vacias %}Sin clientes todavía: {{ vacias|join(', ') }}.{% endif %}
+<a href="/importar#listas">Crear una lista o agregarle clientes</a></p></section>
+
+<section class="panel"><fieldset><legend>¿Qué quieres decir?</legend><div class="opciones">
+{% for t in plantillas %}<label class="opcion"><input type="radio" name="plantilla" value="{{ t.nombre }}" required
+ {% if t.nombre == f.plantilla %}checked{% endif %}><b>{{ t.texto }}</b><span class="suave chico">{{ t.ayuda }}</span></label>{% endfor %}
+</div></fieldset>
+{% if sin_aprobar %}<p class="suave chico">Esperando aprobación de Meta (aún no se pueden usar): {{ sin_aprobar|join(', ') }}.</p>{% endif %}
+{% if not meta_ok %}<p class="suave chico">No pude consultar Meta; la vista previa puede no ser exacta. En el siguiente paso se revisa.</p>{% endif %}
+<div class="campo"><label for="oferta">Oferta</label>
+<input type="text" id="oferta" name="oferta" value="{{ f.oferta }}" maxlength="120" placeholder="envío gratis por compras mayores a S/ 69" required>
+<span class="suave chico">Escríbela para que se lea bien dentro del mensaje. Debe coincidir con tu flyer.</span></div>
+<div class="campo"><label for="fecha">Válido hasta</label>
+<input type="date" id="fecha" min="{{ hoy }}"></div>
+<div class="campo"><label for="vigencia">Así se leerá la fecha</label>
+<input type="text" id="vigencia" name="vigencia" value="{{ f.vigencia }}" maxlength="120" placeholder="el domingo 20 de diciembre" required></div></section>
+
+<section class="panel" id="panel-flyer"><fieldset><legend>Elige el flyer</legend>
+<p class="suave chico">Toca el que quieres enviar. Es la imagen que verá tu cliente arriba del mensaje.</p>
+<div class="flyers" id="flyers">
+<label class="subir-flyer" id="zona-subir" for="subir"><input type="file" id="subir" accept=".jpg,.jpeg,.png">
+<span class="mas" aria-hidden="true">+</span><b>Subir flyer</b><span class="suave chico">o arrástralo aquí<br>JPG o PNG, hasta 5 MB</span></label>
+{% for x in flyers %}<label class="tarjeta-flyer"><input type="radio" name="flyer" value="{{ x }}" required {% if x == f.flyer %}checked{% endif %}>
+<span class="marco"><img src="{{ url_for('flyer', nombre=x.split('/')[-1]) }}" alt="" loading="lazy"><span class="check" aria-hidden="true">✓</span></span>
+<span class="nombre" title="{{ x.split('/')[-1] }}">{{ x.split('/')[-1] }}</span>
+<button type="button" class="borrar-flyer" data-nombre="{{ x.split('/')[-1] }}" title="Eliminar flyer" aria-label="Eliminar {{ x.split('/')[-1] }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg></button></label>{% endfor %}
+</div></fieldset>
+<span id="subida" role="status" class="chico"></span></section>
+
+<section class="panel nombre-envio"><div class="campo"><label for="campana">Nombre para tu historial <span class="etiqueta" id="auto">Automático</span></label>
+<div class="con-icono"><span aria-hidden="true">🏷️</span><input type="text" id="campana" name="campana" value="{{ f.campana }}" maxlength="80" required></div>
+<span class="suave chico">Se pone solo según la lista y la fecha. Puedes cambiarlo; tus clientes no lo ven.</span></div></section>
+</div>
+<aside class="columna fijo"><h2>Así lo verá tu cliente</h2>
+<div class="chat"><div class="burbuja"><img id="foto" alt="Flyer elegido" hidden><p id="texto"></p><p id="pie" class="pie" hidden></p></div>
+<div id="botones" class="botones-chat"></div></div>
+<button class="btn">Revisar envío</button><p class="suave chico">Todavía no se envía nada. En el siguiente paso verás quiénes lo recibirán.</p></aside>
+</form>{% endblock %}
+{% block js %}<script>
+const TEXTOS = {{ textos|tojson }}, TOKEN = {{ token|tojson }}, NOMBRES = {{ nombres|tojson }};
+let nombreManual = {{ 'false' if automatico else 'true' }};
+const $ = id => document.getElementById(id), elegido = n => (document.querySelector(`[name=${n}]:checked`) || {}).value || '';
+function vista(){
+  const info = TEXTOS[elegido('plantilla')], t = info && info.texto, archivo = elegido('flyer').split('/').pop();
+  const valores = {1: 'María', 2: $('oferta').value.trim() || '(tu oferta)', 3: $('vigencia').value.trim() || '(fecha)'};
+  $('texto').textContent = t ? t.replace(/\{\{(\d)\}\}/g, (_, n) => valores[n]) : 'Elige qué quieres decir.';
+  $('pie').hidden = !(info && info.pie); $('pie').textContent = info ? info.pie : '';
+  $('botones').replaceChildren(...(info ? info.botones : []).map(b => Object.assign(document.createElement('span'), {textContent: '↩ ' + b})));
+  const sinFlyer = !!info && !info.imagen, primero = document.querySelector('#flyers [name=flyer]');
+  $('panel-flyer').hidden = sinFlyer;
+  if (sinFlyer && !archivo && primero) primero.checked = true;      // el motor siempre guarda uno, aunque no se use
+  $('foto').hidden = !archivo || !info || !info.imagen;
+  if (archivo) $('foto').src = '/flyer/' + encodeURIComponent(archivo);
+}
+$('formulario').addEventListener('input', vista);
+$('campana').addEventListener('input', () => { nombreManual = true; $('auto').hidden = true; });
+$('auto').hidden = nombreManual;
+document.querySelectorAll('[name=segmento]').forEach(r => r.addEventListener('change', () => {
+  if (!nombreManual && NOMBRES[r.value]) $('campana').value = NOMBRES[r.value];
+}));
+$('fecha').addEventListener('input', () => {
+  if (!$('fecha').value) return;
+  const d = new Date($('fecha').value + 'T12:00:00');
+  const parte = o => d.toLocaleDateString('es-PE', o).toLowerCase();
+  $('vigencia').value = `el ${parte({weekday: 'long'})} ${d.getDate()} de ${parte({month: 'long'})}`;
+  vista();
+});
+const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>';
+['dragenter', 'dragover'].forEach(t => $('zona-subir').addEventListener(t, e => { e.preventDefault(); $('zona-subir').classList.add('encima'); }));
+['dragleave', 'drop'].forEach(t => $('zona-subir').addEventListener(t, () => $('zona-subir').classList.remove('encima')));
+$('zona-subir').addEventListener('drop', e => {
+  e.preventDefault(); if (!e.dataTransfer.files.length) return;
+  $('subir').files = e.dataTransfer.files; $('subir').dispatchEvent(new Event('change'));
+});
+$('subir').addEventListener('change', async () => {
+  const archivo = $('subir').files[0]; if (!archivo) return;
+  const datos = new FormData(); datos.append('token', TOKEN); datos.append('archivo', archivo);
+  $('subida').textContent = 'Subiendo...';
+  try {
+    const r = await fetch('/subir-flyer', {method: 'POST', body: datos}), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    const modelo = document.querySelector('.tarjeta-flyer'), l = document.createElement('label');
+    l.className = 'tarjeta-flyer';
+    l.innerHTML = '<input type="radio" name="flyer" required><span class="marco"><img alt=""><span class="check" aria-hidden="true">✓</span></span>'
+      + '<span class="nombre"></span><button type="button" class="borrar-flyer" title="Eliminar flyer">' + TRASH + '</button>';
+    const i = l.querySelector('input'); i.value = 'flyers/' + d.nombre;
+    l.querySelector('img').src = '/flyer/' + encodeURIComponent(d.nombre);
+    l.querySelector('.nombre').textContent = d.nombre; l.querySelector('.borrar-flyer').dataset.nombre = d.nombre;
+    $('zona-subir').after(l); i.checked = true;
+    $('subida').textContent = 'Listo, ya está elegido.'; $('subir').value = ''; vista();
+  } catch (e) { $('subida').textContent = e.message || 'No se pudo subir. Comprueba que pese menos de 5 MB.'; }
+});
+$('flyers').addEventListener('click', async e => {
+  const b = e.target.closest('.borrar-flyer'); if (!b) return;
+  e.preventDefault();
+  if (!await preguntar(`¿Eliminar el flyer «${b.dataset.nombre}»? No se puede deshacer.`,
+                       {si: 'Eliminar', peligro: true, imagen: b.closest('label').querySelector('img')?.src})) return;
+  const datos = new FormData(); datos.append('token', TOKEN); datos.append('nombre', b.dataset.nombre);
+  try {
+    const r = await fetch('/flyers/borrar', {method: 'POST', body: datos}), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    b.closest('label').remove(); $('subida').textContent = 'Flyer eliminado.'; vista();
+  } catch (err) { avisar(err.message || 'No se pudo eliminar.'); }
+});
+window.addEventListener('pageshow', vista); vista();
+</script>{% endblock %}

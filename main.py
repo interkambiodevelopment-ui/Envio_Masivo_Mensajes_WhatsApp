@@ -237,8 +237,10 @@ def definir_campana(db: Database, args) -> tuple[dict, bool]:
 # ----------------------------------------------------------------------------
 
 def vista_pendiente(db: Database, campana: dict, ahora: datetime,
-                    salida=print) -> int:
-    """Dry-run de una campaña ya programada (días 2, 3, 4...). Devuelve cuántos saldrían HOY."""
+                    salida=print, continuar_corte: bool = False) -> int:
+    """Dry-run de una campaña ya programada (días 2, 3, 4...). Devuelve cuántos saldrían HOY.
+    continuar_corte: el que envía es el trabajador del servidor, que continúa el mismo día lo que quedó
+    (por ejemplo, tras reanudar un envío frenado). Sin esto la revisión decía 0 y no se enviaba nada."""
     guardian = Guardian(db)
     cid = campana["id"]
     hoy = config.fecha_local_str(ahora)
@@ -260,7 +262,7 @@ def vista_pendiente(db: Database, campana: dict, ahora: datetime,
            WHERE "campaña_id" = ? AND estado = 'PENDIENTE'
            GROUP BY fecha_programada ORDER BY fecha_programada""", (cid,))
     atrasados = sum(f["n"] for f in por_fecha if f["fecha"] is None or f["fecha"] < hoy)
-    corte = scheduler.hay_corte_hoy(db, cid, ahora)
+    corte = not continuar_corte and scheduler.hay_corte_hoy(db, cid, ahora)
     unicos_hoy = db.contar_unicos_dia(ahora)
 
     if corte:
@@ -318,10 +320,11 @@ def vista_pendiente(db: Database, campana: dict, ahora: datetime,
             salida(f"  > {templates.renderizar_body(campana['plantilla'], variables)}")
     return enviables
 
-def vista_previa(db: Database, campana: dict, existe: bool, ahora: datetime) -> tuple[int, bool]:
+def vista_previa(db: Database, campana: dict, existe: bool, ahora: datetime,
+                 continuar_corte: bool = False) -> tuple[int, bool]:
     """Imprime el dry-run. Devuelve (mensajes que saldrían hoy, sin_errores). No escribe en la base."""
     if existe and _tiene_envios(db, campana):
-        return vista_pendiente(db, campana, ahora), True
+        return vista_pendiente(db, campana, ahora, continuar_corte=continuar_corte), True
 
     plan = scheduler.construir_plan(db, campana, campana.get("segmento"), ahora)
     if campana.get("flyer_path"):

@@ -146,3 +146,5 @@ textarea{resize:vertical;line-height:1.5}
 .corregir td{vertical-align:middle} .corregir .marcar{border-color:#c9851a;background:#fff8e6}
 .corregir .saludo{white-space:nowrap}
 .corregir .motivo{display:block} .corregir .motivo+.motivo{margin-top:4px} .corregir .motivo.ok{color:var(--verde)}
+.motivo-ne{border-left:4px solid var(--verde);padding:6px 12px;background:#f4f8f4;border-radius:6px}
+.motivo-ne.de-lista{border-left-color:#c9851a;background:#fff8e6} .motivo-ne p{margin:2px 0}

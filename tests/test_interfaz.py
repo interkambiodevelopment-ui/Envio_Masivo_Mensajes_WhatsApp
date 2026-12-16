@@ -369,6 +369,36 @@ class TestInterfaz(Base):
         with self.web.session_transaction() as s:
             self.assertNotIn("reanudar", s)
 
+    def test_reanudar_el_mismo_dia_envia_lo_que_falta_y_explica_los_no_entregados(self):
+        """Caso real del 16/12: frenado por 2 no entregados (131049 y 130472); al reanudar no salía nada."""
+        import webhook_server
+        for i in range(3, 26):
+            _comun.crear_cliente(self.db, f"Cli{i}", _comun.telefono_falso(i), segmento="prueba_real")
+        plan = self.web.post("/plan", data=self.datos).get_data(as_text=True)
+        self.enviar(hoy_n=re.search(r'name="hoy_n" value="(\d+)"', plan).group(1))
+        self.trabajar()
+        with self.db._conexion() as c:                      # 8 quedaron sin salir cuando frenó
+            c.execute("""UPDATE envios SET estado = 'PENDIENTE', message_id_meta = NULL, fecha_envio = NULL
+                         WHERE id > 18""")
+        for mid, codigo in (("wamid.10", 131049), ("wamid.12", 130472)):
+            webhook_server.procesar_status(self.db, {"id": mid, "status": "failed", "recipient_id": "51",
+                                                     "errors": [{"code": codigo, "title": "x"}]})
+        self.db.actualizar_estado_campana(1, "DETENIDA", "La tasa de fallos es 11.1% (2 de 18)")
+        estado = self.web.get("/api/estado?id=1").get_json()
+        motivos = {g["codigo"]: g for g in estado["no_entregados"]}
+        self.assertEqual(set(motivos), {"131049", "130472"})
+        self.assertIn("ya recibió suficientes", motivos["131049"]["que"])
+        self.assertFalse(motivos["131049"]["de_lista"])
+        self.assertTrue(any(p["motivo"] for p in estado["personas"]))
+        self.web.post("/reanudar", data={"token": self.TOKEN, "campana": "1", "confirmacion": "reanudar"})
+        plan = self.web.post("/plan", data=self.datos).get_data(as_text=True)
+        self.assertIn("Se enviará a 8 personas hoy", plan)              # antes decía «Hoy no sale ningún mensaje»
+        self.enviar(hoy_n="8")
+        self.assertEqual(trabajador.campana_autorizada(self.db), 1)
+        ClienteFalso.enviados = []
+        self.trabajar()
+        self.assertEqual(len(ClienteFalso.enviados), 8)
+
     def test_crear_lista_subir_excel_y_escribirle(self):
         r = self.web.post("/listas/crear", data={"token": self.TOKEN, "nombre": "Mamás del colegio"})
         self.assertIn("lista=mamas_del_colegio", r.headers["Location"])

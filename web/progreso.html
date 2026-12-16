@@ -12,6 +12,8 @@
 <div><b id="costo">US$ 0.00</b><span>Costo aprox.</span></div></div>
 <form method="post" action="/detener" id="detener" class="fila" hidden><input type="hidden" name="token" value="{{ token }}">
 <button class="btn rojo">Detener por hoy</button><span class="suave">Lo que falta queda para mañana. Puedes cerrar esta página: el envío sigue en el servidor.</span></form></section>
+<section class="panel" id="porque" hidden><h2>¿Por qué no se entregaron?</h2><div id="motivos" class="columna"></div>
+<p class="suave chico">Meta no cobra los mensajes que no se entregan.</p></section>
 <section class="panel" id="lista" hidden><h2>Persona por persona</h2><div class="tabla"><table><thead><tr><th>Nombre</th><th>Celular</th><th>Estado</th></tr></thead><tbody id="filas"></tbody></table></div>
 <p class="suave chico">«Leído» solo aparece si la persona tiene activadas las confirmaciones de lectura.</p></section>
 <details id="detalle"><summary>Ver registro técnico</summary><pre id="log"></pre></details>
@@ -32,6 +34,20 @@ async function actualizar(){
     $('detener').hidden = !d.activo;
     $('motivo').hidden = !d.motivo; $('motivo').textContent = d.motivo;
     $('aviso').hidden = !d.aviso; $('aviso').textContent = d.aviso;
+    const nf = JSON.stringify(d.no_entregados);
+    if ($('motivos').dataset.firma !== nf) {
+      $('motivos').dataset.firma = nf; $('porque').hidden = !d.no_entregados.length;
+      $('motivos').replaceChildren(...d.no_entregados.map(g => {
+        const div = document.createElement('div'); div.className = 'motivo-ne ' + (g.de_lista ? 'de-lista' : 'de-meta');
+        const t = document.createElement('p'); const b = document.createElement('b');
+        b.textContent = g.personas.length + (g.personas.length === 1 ? ' persona: ' : ' personas: ');
+        t.append(b, g.que);
+        const h = document.createElement('p'); h.className = 'chico'; h.textContent = (g.de_lista ? '⚠ ' : '✓ ') + g.hacer;
+        const q = document.createElement('p'); q.className = 'suave chico';
+        q.textContent = g.personas.join(', ') + ' · código ' + g.codigo;
+        div.append(t, h, q); return div;
+      }));
+    }
     const firma = JSON.stringify(d.personas);
     if (firma !== previo) {
       previo = firma; $('lista').hidden = !d.personas.length;
@@ -39,7 +55,9 @@ async function actualizar(){
         const tr = document.createElement('tr');
         for (const v of [p.nombre, p.telefono]) tr.insertCell().textContent = v;
         const s = document.createElement('span'); s.className = 'marcaest ' + p.tono; s.textContent = p.estado;
-        tr.insertCell().append(s); return tr;
+        const celda = tr.insertCell(); celda.append(s);
+        if (p.motivo) { const m = document.createElement('div'); m.className = 'suave chico'; m.textContent = p.motivo; celda.append(m); }
+        return tr;
       }));
     }
     const texto = d.lineas.join('\n'); $('detalle').hidden = !texto;

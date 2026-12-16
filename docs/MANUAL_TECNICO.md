@@ -116,6 +116,15 @@ Reglas de Meta que se respetan:
   `eliminada = 1`.
 - No se edita ni se borra un mensaje que usa una campaña sin terminar (`campanas_abiertas_con_plantilla`).
 
+### Motivos de «No entregado»
+
+- `/api/estado` devuelve `no_entregados`: los envíos `FALLIDO` o `NO_ENTREGADO` agrupados por `error_code`, con el
+  texto de `interfaz.MOTIVOS_NO_ENTREGADO`. Si un código no está ahí, usa la descripción de
+  `whatsapp_client.clasificar_error`. Progreso lo muestra en «¿Por qué no se entregaron?».
+- Reanudar el mismo día: la revisión (`main.vista_previa(..., continuar_corte=True)`) usa la misma regla que el
+  trabajador del servidor, que continúa lo que quedó pendiente ese día. Antes la revisión calculaba 0 y no
+  autorizaba el envío.
+
 ### Protecciones
 
 | Regla | Dónde |
@@ -292,7 +301,7 @@ disponible.
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-- Son 171 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Son 172 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
 - Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
   también con 3.9.
 

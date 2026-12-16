@@ -42,7 +42,7 @@ import trabajador
 import usuarios
 import templates
 from database import Database
-from whatsapp_client import ErrorMeta, PlantillaNoAprobada, WhatsAppClient
+from whatsapp_client import ErrorMeta, PlantillaNoAprobada, WhatsAppClient, clasificar_error
 
 log = logging.getLogger("interfaz")
 
@@ -385,7 +385,8 @@ def _revisar(db: Database, f: dict):
     campana, existe = motor.definir_campana(db, args)
     if existe and f["segmento"] == TODOS and campana.get("segmento"):
         raise motor.UsoError(f"La campaña ya existe para el segmento {campana['segmento']}; no se cambia a TODOS.")
-    hoy_n, listo = motor.vista_previa(db, campana, existe, ahora)
+    # El trabajador del servidor continúa el mismo día (continuar_corte=True): la revisión usa la misma regla.
+    hoy_n, listo = motor.vista_previa(db, campana, existe, ahora, continuar_corte=True)
     client = None
     if listo:
         print()
@@ -890,6 +891,34 @@ def ver_progreso():
     return _pagina("progreso.html", "/historial" if request.args.get("id") else "/progreso")
 
 
+# Motivos de «No entregado» en palabras simples: (qué pasó, qué hacer, ¿es un problema de la lista?)
+MOTIVOS_NO_ENTREGADO = {
+    "131049": ("Meta limita cuántas ofertas recibe cada persona de todas las empresas, y esa persona ya recibió "
+               "suficientes.", "No es un problema de tu lista ni de tu número. Intenta otro día.", False),
+    "130472": ("Meta tiene ese número en una prueba suya en la que no entrega publicidad.",
+               "No es un problema de tu lista. No depende de ti.", False),
+    "131026": ("El número no tiene WhatsApp o usa una versión muy antigua.",
+               "Revisa que el número esté bien escrito. Si lo está, ese cliente no puede recibir mensajes.", True),
+    "131050": ("La persona eligió en WhatsApp no recibir más ofertas de tu negocio.",
+               "Quedó dada de baja sola. No le volverá a llegar nada.", False),
+    "131056": ("Se enviaron demasiados mensajes seguidos a ese mismo número.",
+               "Espera unas horas antes de escribirle otra vez.", False),
+    "131021": ("Ese número es el mismo WhatsApp del negocio.", "Quítalo de la lista.", True),
+    "131053": ("WhatsApp no pudo cargar el flyer.", "Revisa que el flyer sea JPG o PNG de menos de 5 MB.", False),
+    "131048": ("Meta limitó tus envíos por reportes o baja calidad del número.",
+               "Detén los envíos y revisa la calidad del número en WhatsApp Manager.", False),
+}
+
+
+def _motivo_no_entregado(codigo) -> tuple[str, str, bool]:
+    codigo = str(codigo or "").strip()
+    if codigo in MOTIVOS_NO_ENTREGADO:
+        return MOTIVOS_NO_ENTREGADO[codigo]
+    regla = clasificar_error(codigo or None)
+    return (regla.get("descripcion") or "Meta no dio el motivo.",
+            "Si se repite con muchas personas, avísale a quien mantiene el sistema.", False)
+
+
 def _estado_persona(e: dict) -> tuple[str, str]:
     if e["estado"] == "PENDIENTE":
         return "Por enviar", ""
@@ -917,7 +946,7 @@ def api_estado():
     activo = bool(en_curso) and campana is not None and campana["id"] == en_curso
     datos = {"campana": campana["nombre"] if campana else "-", "estado": "-", "enviados": 0,
              "entregados": 0, "leidos": 0, "pendientes": 0, "fallidos": 0, "bloqueados": 0, "pct": 0,
-             "personas": [], "motivo": "", "titular": "No hay ningún envío en curso", "aviso": "",
+             "personas": [], "no_entregados": [], "motivo": "", "titular": "No hay ningún envío en curso", "aviso": "",
              "costo": "US$ 0.00", "lista": "", "vacio": campana is None}
     if campana:
         st = db.estadisticas_campana(campana["id"])
@@ -945,12 +974,22 @@ def api_estado():
             datos["titular"] = "Envío terminado"
         else:
             datos["titular"] = f"En espera, faltan {faltan} por enviar"
-        for e in db.consultar("""SELECT c.nombre, c.telefono_e164, e.estado, e.fecha_entregado, e.fecha_leido
+        grupos: dict = {}
+        for e in db.consultar("""SELECT c.nombre, c.telefono_e164, e.estado, e.fecha_entregado, e.fecha_leido,
+                                        e.error_code
                                  FROM envios e JOIN clientes c ON c.id = e.cliente_id
                                  WHERE e."campaña_id" = ? ORDER BY e.fecha_envio IS NULL, e.fecha_envio DESC, e.id
                                  LIMIT 500""", (campana["id"],)):
             texto, tono = _estado_persona(e)
-            datos["personas"].append({**_persona(e["nombre"], e["telefono_e164"]), "estado": texto, "tono": tono})
+            persona = {**_persona(e["nombre"], e["telefono_e164"]), "estado": texto, "tono": tono, "motivo": ""}
+            if e["estado"] in ("FALLIDO", "NO_ENTREGADO"):
+                que, hacer, de_lista = _motivo_no_entregado(e["error_code"])
+                persona["motivo"] = que
+                g = grupos.setdefault(str(e["error_code"] or "-"), {"codigo": str(e["error_code"] or "-"),
+                                      "que": que, "hacer": hacer, "de_lista": de_lista, "personas": []})
+                g["personas"].append(persona["nombre"])
+            datos["personas"].append(persona)
+        datos["no_entregados"] = sorted(grupos.values(), key=lambda g: -len(g["personas"]))
     lineas = [f["texto"] for f in db.leer_registro(limite=200)]
     return jsonify(activo=activo, lineas=lineas, **datos)
 

@@ -135,6 +135,18 @@ class TestReenvioAlBot(unittest.TestCase):
         r = wh.procesar_payload(self.db, _payload(boton))
         self.assertEqual(r["al_bot"], 1)
 
+    def test_respuesta_desde_la_app_business_va_al_bot_como_eco(self):
+        datos = {"object": "whatsapp_business_account", "entry": [{"changes": [{
+            "field": "smb_message_echoes", "value": {
+                "messaging_product": "whatsapp", "metadata": {"phone_number_id": config.PHONE_NUMBER_ID or "1"},
+                "message_echoes": [{"from": "51999000111", "to": TEL.lstrip("+"), "id": "wamid.ECO1",
+                                    "timestamp": "1765900000", "type": "text", "text": {"body": "STOP"}}],
+            }}]}]}
+        r = wh.procesar_payload(self.db, datos)
+        self.assertEqual((r["al_bot"], r["bajas"], r["mensajes"], r["alertas"]), (1, 0, 0, 0))
+        m = json.loads(self.bot.recibidos[0][1].decode("utf-8"))["mensajes"][0]
+        self.assertEqual((m["id"], m["telefono"], m["texto"], m["eco"]), ("wamid.ECO1", TEL, "STOP", True))
+
     def test_sin_configurar_no_reenvia_nada(self):
         with mock.patch.object(config, "BOT_REENVIO_URL", ""):
             r = wh.procesar_payload(self.db, _payload(_texto("Hola")))

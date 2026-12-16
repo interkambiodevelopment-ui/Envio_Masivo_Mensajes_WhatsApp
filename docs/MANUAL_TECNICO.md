@@ -144,6 +144,9 @@ que le toca y nada más:
   persona). Así el bot muestra esa oferta. Este sistema no responde nada: solo informa cuál era.
 - Si el bot no responde, el mensaje queda en `reenvios_bot` y el cron lo reintenta cada minuto, en orden, durante
   20 horas. Un fallo del reenvío nunca afecta al webhook.
+- Los avisos `smb_message_echoes` (mensajes que el negocio manda desde la app WhatsApp Business, en coexistencia)
+  se reenvían al bot con `"eco": true` (`procesar_eco`), para que deje de contestar en ese chat. No abren la ventana
+  de 24 h ni cuentan como baja. Hay que suscribir ese campo en la app de Meta.
 - Los avisos de estado de los mensajes que manda el bot llegan aquí y se ignoran: no son de ninguna campaña y no
   cuentan para el freno de emergencia.
 
@@ -289,7 +292,7 @@ disponible.
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-- Son 170 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
+- Son 171 pruebas, con un reloj simulado y Meta simulado. **Nunca envían mensajes reales.**
 - Pasan con Python 3.14 (la PC) y 3.9 (la versión del hosting). Antes de cada actualización, conviene correrlas
   también con 3.9.
 

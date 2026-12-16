@@ -316,6 +316,30 @@ def _detener_campanas(db: Database, motivo: str, plantilla: Optional[str] = None
     return len(ids)
 
 
+def procesar_eco(db: Database, eco: dict) -> dict:
+    """
+    Mensaje que alguien del negocio mandó desde la app WhatsApp Business (coexistencia: Meta lo avisa
+    en el campo smb_message_echoes). No es de un cliente: no abre ventana ni cuenta como baja. Solo se
+    le pasa al chatbot, para que sepa que una persona ya está atendiendo ese chat y no responda encima.
+    """
+    telefono = _a_e164(eco.get("to"))
+    if not telefono:
+        return {"accion": "IGNORADO"}
+    texto, _payload = _texto_y_payload(eco)
+    tipo = str(eco.get("type") or "")
+    log.info("Respuesta desde la app WhatsApp Business a %s (tipo %s).", enmascarar_telefono(telefono), tipo)
+    return {"accion": "ECO", "telefono": telefono, "reenvio": {
+        "id": str(eco.get("id") or ""),
+        "telefono": telefono,
+        "nombre": "",
+        "tipo": tipo,
+        "texto": texto or (f"[{tipo}]" if tipo else ""),
+        "payload": "",
+        "fecha": str(eco.get("timestamp") or ""),
+        "eco": True,
+    }}
+
+
 def procesar_alerta(db: Database, campo: str, valor: dict) -> dict:
     """Calidad del número, estado/calidad de plantillas y avisos de cuenta."""
     critico = False
@@ -400,6 +424,15 @@ def procesar_payload(db: Database, datos) -> dict:
                     resumen["bajas"] += 1 if r.get("accion") == "BAJA" else 0
                     if r.get("reenvio"):
                         para_bot.append(r["reenvio"])
+            elif campo == "smb_message_echoes":
+                pid = (valor.get("metadata") or {}).get("phone_number_id")
+                if config.PHONE_NUMBER_ID and pid and str(pid) != config.PHONE_NUMBER_ID:
+                    continue
+                for eco in valor.get("message_echoes") or []:
+                    r = _seguro(resumen, procesar_eco, db, eco)
+                    if r.get("reenvio"):
+                        para_bot.append(r["reenvio"])
+                        resumen["ecos"] = resumen.get("ecos", 0) + 1
             else:
                 r = _seguro(resumen, procesar_alerta, db, str(campo), valor)
                 resumen["alertas"] += 1 if r.get("accion") == "ALERTA" else 0

@@ -291,9 +291,9 @@ _CONECTORES = {"de", "del", "la", "las", "los", "el", "y"}
 # Palabras de relleno que se agregan junto al nombre («Zumina Cliente», «Cliente Zoé»): se quitan y se usa el resto.
 # Si no queda nada («Cliente», «CLIENTE 2»), se saluda como sin nombre («Hola 👋», no «Hola Cliente»).
 PALABRAS_DE_RELLENO = {"cliente", "clientes", "client", "contacto", "usuario", "usuaria", "sin", "nombre",
-                       "desconocido", "desconocida", "whatsapp", "wsp", "numero", "celular", "nn", "xx", "xxx"}
+                       "desconocido", "desconocida", "whatsapp", "wsp", "numero", "celular", "nn", "xx", "xxx", "online", ""}
 # Palabras que indican que no es una persona («Librería El Sol», «Familia Pérez»): se saluda como sin nombre.
-NO_SON_NOMBRES = {"online", "tienda", "empresa", "negocio", "libreria", "importaciones", "industrias", "sac", "eirl",
+NO_SON_NOMBRES = {"tienda", "empresa", "negocio", "libreria", "importaciones", "industrias", "sac", "eirl",
                   "srl", "ventas", "pedido", "pedidos", "mayorista", "familia"}
 
 

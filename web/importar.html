@@ -83,11 +83,14 @@ En <b>opt_in</b> pon <b>SI</b> solo si la persona aceptó recibir promociones.</
 const b = document.getElementById('buscar');
 const cf = document.getElementById('corregir');
 const NO_SON = new Set({{ no_son_nombres|tojson }});
+const RELLENO = new Set({{ relleno|tojson }});
+const clave = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f.,:;-]/g, '');
 if (cf) {
   cf.addEventListener('input', e => {                 // saludo aproximado mientras escriben
     if (!e.target.name || !e.target.name.endsWith('-nombre')) return;
-    const pal = e.target.value.trim().split(/\s+/).filter(Boolean);
-    const generico = pal.some(x => NO_SON.has(x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f.,:;-]/g, '')));
+    const todas = e.target.value.trim().split(/\s+/).filter(Boolean);
+    const generico = todas.some(x => NO_SON.has(clave(x)));
+    const pal = todas.filter(x => !RELLENO.has(clave(x)));     // «Zumina Cliente» saluda «Zumina»
     const p = (pal[0] || '').replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'-]/g, '');
     e.target.closest('tr').querySelector('.saludo b').textContent =
       generico || p.length < 2 ? '👋' : p[0].toUpperCase() + p.slice(1).toLowerCase();

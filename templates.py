@@ -288,11 +288,22 @@ def json_exacto(nombre: str, header_handle: str = "<HEADER_HANDLE_DE_EJEMPLO>") 
 _TITULOS = {"prof", "profe", "profesor", "profesora", "sra", "sr", "srta", "mama", "papa",
             "miss", "teacher", "lic", "dra", "dr", "senora", "senor", "senorita"}
 _CONECTORES = {"de", "del", "la", "las", "los", "el", "y"}
-# Palabras que se ponen cuando no se sabe el nombre: con ellas se saluda como sin nombre («Hola 👋», no «Hola Cliente»).
-NO_SON_NOMBRES = {"cliente", "clientes", "client", "contacto", "usuario", "usuaria", "online", "tienda", "empresa",
-                  "negocio", "libreria", "importaciones", "industrias", "sac", "eirl", "srl", "sin", "nombre",
-                  "desconocido", "desconocida", "whatsapp", "numero", "celular", "ventas", "pedido", "pedidos",
-                  "mayorista", "familia", "nn", "xx", "xxx"}
+# Palabras de relleno que se agregan junto al nombre («Zumina Cliente», «Cliente Zoé»): se quitan y se usa el resto.
+# Si no queda nada («Cliente», «CLIENTE 2»), se saluda como sin nombre («Hola 👋», no «Hola Cliente»).
+PALABRAS_DE_RELLENO = {"cliente", "clientes", "client", "contacto", "usuario", "usuaria", "sin", "nombre",
+                       "desconocido", "desconocida", "whatsapp", "wsp", "numero", "celular", "nn", "xx", "xxx"}
+# Palabras que indican que no es una persona («Librería El Sol», «Familia Pérez»): se saluda como sin nombre.
+NO_SON_NOMBRES = {"online", "tienda", "empresa", "negocio", "libreria", "importaciones", "industrias", "sac", "eirl",
+                  "srl", "ventas", "pedido", "pedidos", "mayorista", "familia"}
+
+
+def _clave(token: str) -> str:
+    return _sin_tildes(token).lower().strip(".,:;-")
+
+
+def quitar_relleno(tokens: list) -> list:
+    """Quita «cliente», «contacto», etc. de la lista de palabras del nombre."""
+    return [t for t in tokens if _clave(t) not in PALABRAS_DE_RELLENO]
 
 
 def _sin_tildes(texto: str) -> str:
@@ -301,13 +312,17 @@ def _sin_tildes(texto: str) -> str:
 
 def nombre_para_saludo(nombre: Optional[str]) -> str:
     """
-    'MARÍA DEL CARMEN López' -> 'María' | 'Prof. juan' -> 'Juan' | '' o 'Cliente online' -> '👋'.
-    Quita títulos, emojis y números; toma solo el primer nombre.
+    'MARÍA DEL CARMEN López' -> 'María' | 'Prof. juan' -> 'Juan' | 'Zumina Cliente' -> 'Zumina'
+    | '', 'Cliente' o 'Cliente online' -> '👋'.
+    Quita títulos, palabras de relleno, emojis y números; toma solo el primer nombre.
     """
     if not nombre:
         return NOMBRE_FALLBACK
     tokens = [t for t in re.split(r"\s+", nombre.strip()) if t]
-    if any(_sin_tildes(t).lower().strip(".,:;-") in NO_SON_NOMBRES for t in tokens):
+    if any(_clave(t) in NO_SON_NOMBRES for t in tokens):
+        return NOMBRE_FALLBACK
+    tokens = quitar_relleno(tokens)
+    if not tokens:
         return NOMBRE_FALLBACK
     while tokens and _sin_tildes(tokens[0]).lower().strip(".,:") in _TITULOS:
         tokens.pop(0)

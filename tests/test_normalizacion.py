@@ -2,7 +2,7 @@
 import unittest
 
 import _comun  # noqa: F401  (ajusta sys.path)
-from importer import TelefonoInvalido, normalizar_telefono, parse_opt_in
+from importer import TelefonoInvalido, normalizar_telefono, parse_opt_in, revisar_nombre
 from templates import NOMBRE_FALLBACK, nombre_para_saludo
 
 
@@ -93,6 +93,20 @@ class TestNombreParaSaludo(unittest.TestCase):
             with self.subTest(valor=valor):
                 self.assertEqual(nombre_para_saludo(valor), NOMBRE_FALLBACK)
         self.assertEqual(NOMBRE_FALLBACK, "👋")                     # Meta no acepta el nombre vacío
+
+    def test_quita_la_palabra_cliente_y_usa_el_nombre(self):
+        for valor, saludo in (("Zumina Cliente", "Zumina"), ("Cliente Zoé González", "Zoé"),
+                              ("Karen Ventura Cliente", "Karen"), ("CLIENTE: mili cruz", "Mili"),
+                              ("Contacto Fabrizio", "Fabrizio"), ("Cleme Ysabela - Cliente Online", "Cleme"),
+                              ("Yassmily Cliente Online", "Yassmily")):
+            with self.subTest(valor=valor):
+                self.assertEqual(nombre_para_saludo(valor), saludo)
+                self.assertEqual(revisar_nombre(valor), "")         # ya no pide revisar la fila
+
+    def test_empresas_siguen_sin_nombre(self):
+        for valor in ("Librería El Sol", "Familia Pérez", "Tienda Ana cliente", "Tienda online"):
+            with self.subTest(valor=valor):
+                self.assertEqual(nombre_para_saludo(valor), NOMBRE_FALLBACK)
 
 
 if __name__ == "__main__":

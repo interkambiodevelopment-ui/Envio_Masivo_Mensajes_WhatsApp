@@ -129,6 +129,20 @@ class TestReenvioAlBot(unittest.TestCase):
                          ("wamid.1", TEL, "Lucía", "Hola, ¿tienen cuentos?"))
         self.assertEqual(self.db.reenvios_bot_pendientes(), [])
 
+    def test_foto_va_al_bot_con_su_media_id_y_pie(self):
+        foto = {"id": "wamid.F1", "from": TEL.lstrip("+"), "timestamp": "1765900000", "type": "image",
+                "image": {"id": "1234567890", "mime_type": "image/jpeg", "caption": "¿Tienen este?"}}
+        r = wh.procesar_payload(self.db, _payload(foto))
+        self.assertEqual(r["al_bot"], 1)
+        m = json.loads(self.bot.recibidos[0][1].decode("utf-8"))["mensajes"][0]
+        self.assertEqual((m["tipo"], m["media_id"], m["mime_type"], m["texto"]),
+                         ("image", "1234567890", "image/jpeg", "¿Tienen este?"))
+
+    def test_texto_no_lleva_media_id(self):
+        wh.procesar_payload(self.db, _payload(_texto("Hola", "wamid.T1")))
+        m = json.loads(self.bot.recibidos[0][1].decode("utf-8"))["mensajes"][0]
+        self.assertNotIn("media_id", m)
+
     def test_boton_ver_oferta_tambien_va_al_bot(self):
         boton = {"id": "wamid.O", "from": TEL.lstrip("+"), "type": "button",
                  "button": {"text": "Ver oferta", "payload": config.PAYLOAD_VER_OFERTA}}

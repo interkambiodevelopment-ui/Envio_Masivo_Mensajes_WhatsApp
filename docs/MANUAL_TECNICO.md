@@ -151,6 +151,9 @@ que le toca y nada más:
 - Si es el botón «Ver oferta», el mensaje lleva además `"oferta": {"oferta", "vigencia"}` de la campaña en que se
   pulsó (`oferta_de_envio`: por el `context.id` que manda Meta o, si no viene, la última campaña enviada a esa
   persona). Así el bot muestra esa oferta. Este sistema no responde nada: solo informa cuál era.
+- Si el cliente escribe desde un anuncio de Facebook o Instagram, lleva `"anuncio": {"id", "titulo", "texto",
+  "enlace"}`, tomado del `referral` que manda Meta (solo en el primer mensaje desde el anuncio). El bot muestra el
+  libro de ese anuncio.
 - Si el bot no responde, el mensaje queda en `reenvios_bot` y el cron lo reintenta cada minuto, en orden, durante
   20 horas. Un fallo del reenvío nunca afecta al webhook.
 - Los avisos `smb_message_echoes` (mensajes que el negocio manda desde la app WhatsApp Business, en coexistencia)

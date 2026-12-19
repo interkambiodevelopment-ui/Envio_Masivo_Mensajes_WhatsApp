@@ -182,7 +182,7 @@ def revisar_nombre(nombre: str) -> str:
     saludo = templates.nombre_para_saludo(nombre)
     if saludo == templates.NOMBRE_FALLBACK:
         return f"No se usará como nombre: el mensaje dirá «Hola {saludo}». Si sabes el nombre, escríbelo."
-    tokens = nombre.split()
+    tokens = templates.quitar_relleno(nombre.split())    # «Zumina Cliente» saluda «Zumina»: está bien
     while len(tokens) > 1 and quitar_tildes(tokens[0]).lower().strip(".,:") in templates._TITULOS:
         tokens.pop(0)                                    # «Sra. Rosa» saluda «Rosa»: está bien
     primero = tokens[0]

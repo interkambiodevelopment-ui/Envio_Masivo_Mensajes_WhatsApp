@@ -180,6 +180,31 @@ def _texto_y_payload(msg: dict) -> tuple[str, str]:
     return "", ""
 
 
+def _archivo_del_mensaje(msg: dict) -> dict:
+    """media_id, tipo MIME y pie de una foto o documento entrante; {} si el mensaje no trae archivo."""
+    tipo = msg.get("type")
+    if tipo not in ("image", "document"):
+        return {}
+    datos = msg.get(tipo) or {}
+    media_id = str(datos.get("id") or "").strip()
+    if not media_id:
+        return {}
+    return {"media_id": media_id, "mime_type": str(datos.get("mime_type") or ""),
+            "pie": str(datos.get("caption") or "").strip()}
+
+
+def _anuncio_del_mensaje(msg: dict) -> dict:
+    """
+    Anuncio de Facebook o Instagram desde el que escribió el cliente (Meta lo manda en "referral", solo en su primer
+    mensaje desde el anuncio); {} si no viene de uno.
+    """
+    ref = msg.get("referral")
+    if not isinstance(ref, dict) or not str(ref.get("source_id") or "").strip():
+        return {}
+    return {"id": str(ref["source_id"]).strip()[:64], "titulo": str(ref.get("headline") or "")[:300],
+            "texto": str(ref.get("body") or "")[:1500], "enlace": str(ref.get("source_url") or "")[:500]}
+
+
 # ----------------------------------------------------------------------------
 # Procesamiento de eventos
 # ----------------------------------------------------------------------------
@@ -245,6 +270,16 @@ def procesar_mensaje_entrante(db: Database, msg: dict, nombre_contacto: str = ""
         "payload": payload,
         "fecha": str(msg.get("timestamp") or ""),
     }
+    archivo = _archivo_del_mensaje(msg)
+    if archivo:
+        # Foto o documento: el chatbot lo descarga con este id para que la IA lo lea. El pie de foto va como
+        # texto (no cuenta para la baja: la baja ya se decidió arriba con el texto del mensaje).
+        reenvio.update(archivo)
+        if not reenvio["texto"] and archivo.get("pie"):
+            reenvio["texto"] = archivo["pie"]
+    anuncio = _anuncio_del_mensaje(msg)
+    if anuncio:
+        reenvio["anuncio"] = anuncio                 # el chatbot muestra el libro de ese anuncio
     accion = "INTERES" if payload == config.PAYLOAD_VER_OFERTA else "MENSAJE"
     if accion == "INTERES":
         # El chatbot muestra la oferta en la que se pulsó el botón: solo le pasamos cuál era.

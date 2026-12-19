@@ -188,6 +188,16 @@ class TestMensajesEntrantes(unittest.TestCase):
         # Un mensaje normal no lleva oferta.
         self.assertNotIn("oferta", wh.procesar_mensaje_entrante(self.db, self._texto("Hola"))["reenvio"])
 
+    def test_le_pasa_al_bot_el_anuncio_desde_el_que_escribio(self):
+        referral = {"source_type": "ad", "source_id": "120210000000001", "source_url": "https://fb.me/abc",
+                    "headline": "Isadora Moon", "body": "x" * 5000, "ctwa_clid": "no-hace-falta"}
+        r = wh.procesar_mensaje_entrante(self.db, {**self._texto("¡Hola! Quiero más información"), "referral": referral})
+        self.assertEqual(r["reenvio"]["anuncio"], {"id": "120210000000001", "titulo": "Isadora Moon",
+                                                   "texto": "x" * 1500, "enlace": "https://fb.me/abc"})
+        for raro in (None, "x", {}, {"headline": "sin id"}):
+            r = wh.procesar_mensaje_entrante(self.db, {**self._texto("Hola"), "referral": raro})
+            self.assertNotIn("anuncio", r["reenvio"], raro)
+
     def test_mensaje_normal_abre_la_ventana_de_24_horas(self):
         self.assertFalse(self.db.tiene_ventana_24h(self.cliente["id"]))
         r = wh.procesar_mensaje_entrante(self.db, self._texto("Hola, ¿tienen cuentos de dinosaurios?"))

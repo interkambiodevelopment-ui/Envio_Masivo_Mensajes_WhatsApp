@@ -193,6 +193,18 @@ def _archivo_del_mensaje(msg: dict) -> dict:
             "pie": str(datos.get("caption") or "").strip()}
 
 
+def _anuncio_del_mensaje(msg: dict) -> dict:
+    """
+    Anuncio de Facebook o Instagram desde el que escribió el cliente (Meta lo manda en "referral", solo en su primer
+    mensaje desde el anuncio); {} si no viene de uno.
+    """
+    ref = msg.get("referral")
+    if not isinstance(ref, dict) or not str(ref.get("source_id") or "").strip():
+        return {}
+    return {"id": str(ref["source_id"]).strip()[:64], "titulo": str(ref.get("headline") or "")[:300],
+            "texto": str(ref.get("body") or "")[:1500], "enlace": str(ref.get("source_url") or "")[:500]}
+
+
 # ----------------------------------------------------------------------------
 # Procesamiento de eventos
 # ----------------------------------------------------------------------------
@@ -265,6 +277,9 @@ def procesar_mensaje_entrante(db: Database, msg: dict, nombre_contacto: str = ""
         reenvio.update(archivo)
         if not reenvio["texto"] and archivo.get("pie"):
             reenvio["texto"] = archivo["pie"]
+    anuncio = _anuncio_del_mensaje(msg)
+    if anuncio:
+        reenvio["anuncio"] = anuncio                 # el chatbot muestra el libro de ese anuncio
     accion = "INTERES" if payload == config.PAYLOAD_VER_OFERTA else "MENSAJE"
     if accion == "INTERES":
         # El chatbot muestra la oferta en la que se pulsó el botón: solo le pasamos cuál era.

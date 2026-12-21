@@ -161,6 +161,36 @@ class TestReenvioAlBot(unittest.TestCase):
         m = json.loads(self.bot.recibidos[0][1].decode("utf-8"))["mensajes"][0]
         self.assertEqual((m["id"], m["telefono"], m["texto"], m["eco"]), ("wamid.ECO1", TEL, "STOP", True))
 
+    def test_cliente_sin_numero_va_al_bot_con_su_id_de_usuario(self):
+        # Pasó el 19/12: Meta mandó solo el ID de usuario (cliente con nombre de usuario) y el bot no lo vio.
+        datos = {"object": "whatsapp_business_account", "entry": [{"changes": [{"field": "messages", "value": {
+            "messaging_product": "whatsapp", "metadata": {"phone_number_id": config.PHONE_NUMBER_ID or "1"},
+            "contacts": [{"user_id": "PE.13491208655302741918", "profile": {"name": "Rosa"}}],
+            "messages": [{"from_user_id": "PE.13491208655302741918", "id": "wamid.SN1", "timestamp": "1765900000",
+                          "type": "text", "text": {"body": "Hola, ¿tienen libros para 5 años?"}}],
+        }}]}]}
+        r = wh.procesar_payload(self.db, datos)
+        self.assertEqual((r["mensajes"], r["al_bot"]), (1, 1))
+        m = json.loads(self.bot.recibidos[0][1].decode("utf-8"))["mensajes"][0]
+        self.assertEqual((m["telefono"], m["usuario"], m["nombre"], m["texto"]),
+                         ("", "PE.13491208655302741918", "Rosa", "Hola, ¿tienen libros para 5 años?"))
+
+    def test_eco_a_cliente_sin_numero_va_al_bot(self):
+        datos = {"object": "whatsapp_business_account", "entry": [{"changes": [{
+            "field": "smb_message_echoes", "value": {
+                "messaging_product": "whatsapp", "metadata": {"phone_number_id": config.PHONE_NUMBER_ID or "1"},
+                "message_echoes": [{"from": "51999000111", "to_user_id": "PE.13491208655302741918",
+                                    "id": "wamid.ECO2", "type": "text", "text": {"body": "Hola, te ayudo"}}],
+            }}]}]}
+        r = wh.procesar_payload(self.db, datos)
+        self.assertEqual(r["al_bot"], 1)
+        m = json.loads(self.bot.recibidos[0][1].decode("utf-8"))["mensajes"][0]
+        self.assertEqual((m["telefono"], m["usuario"], m["eco"]), ("", "PE.13491208655302741918", True))
+
+    def test_id_de_usuario_raro_no_va_al_bot(self):
+        msg = {"from_user_id": "cualquier cosa", "id": "wamid.X", "type": "text", "text": {"body": "Hola"}}
+        self.assertEqual(wh.procesar_mensaje_entrante(self.db, msg)["accion"], "IGNORADO")
+
     def test_sin_configurar_no_reenvia_nada(self):
         with mock.patch.object(config, "BOT_REENVIO_URL", ""):
             r = wh.procesar_payload(self.db, _payload(_texto("Hola")))

@@ -154,6 +154,10 @@ que le toca y nada más:
 - Si el cliente escribe desde un anuncio de Facebook o Instagram, lleva `"anuncio": {"id", "titulo", "texto",
   "enlace"}`, tomado del `referral` que manda Meta (solo en el primer mensaje desde el anuncio). El bot muestra el
   libro de ese anuncio.
+- Si Meta no manda el número (cliente con nombre de usuario que escribe por primera vez), el mensaje va igual al
+  bot con `"telefono": ""` y `"usuario"`: el ID de usuario (`PE.…`). El bot le responde con ese ID. Antes se
+  ignoraba y el cliente se quedaba sin respuesta. Estos mensajes no abren la ventana de 24 h de las campañas, que
+  solo se envían a números. Los ecos a esos clientes llegan con `to_user_id` y se reenvían igual.
 - Si el bot no responde, el mensaje queda en `reenvios_bot` y el cron lo reintenta cada minuto, en orden, durante
   20 horas. Un fallo del reenvío nunca afecta al webhook.
 - Los avisos `smb_message_echoes` (mensajes que el negocio manda desde la app WhatsApp Business, en coexistencia)
@@ -313,7 +317,7 @@ disponible.
 | `test_interfaz.py` | Página: listas, importación, envío, gastos, flyers, cuentas, actividad, `/tarea`. |
 | `test_guardian.py`, `test_scheduler.py`, `test_antiduplicados.py` | Reglas de envío, reparto por días y duplicados. |
 | `test_webhook.py` | Firma, estados, bajas con y sin teléfono, freno de emergencia. |
-| `test_reenvio_bot.py` | Bajas según haya campaña reciente; reenvío firmado al chatbot, cola y reintentos. |
+| `test_reenvio_bot.py` | Bajas según haya campaña reciente; reenvío firmado al chatbot, cola y reintentos. Clientes sin número. |
 | `test_templates.py`, `test_normalizacion.py` | Plantillas y teléfonos. |
 
 ## 12. Problemas frecuentes

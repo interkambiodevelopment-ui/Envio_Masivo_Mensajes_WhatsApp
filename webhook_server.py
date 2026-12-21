@@ -158,6 +158,10 @@ def _pide_baja(db: Database, telefono: str, texto: str, payload: str) -> bool:
     return es_baja_explicita(texto)
 
 
+# ID de usuario de Meta ("PE.13491208655302741918"; el de empresa, "PE.ENT.…").
+_ES_ID_DE_USUARIO = re.compile(r"[A-Z]{2}\.[A-Za-z0-9.]{4,100}")
+
+
 def _a_e164(wa_id) -> str:
     if re.match(r"\s*[A-Za-z]{2}\.", str(wa_id or "")):   # ID de usuario de Meta (PE.123...), no un teléfono
         return ""
@@ -249,8 +253,13 @@ def procesar_mensaje_entrante(db: Database, msg: dict, nombre_contacto: str = ""
             db.registrar_error(None, None, "BAJA_SIN_TELEFONO",
                                f"Usuario {user_id or 'desconocido'}", "WEBHOOK")
             return {"accion": "BAJA_SIN_TELEFONO"}
-        return {"accion": "IGNORADO"}
-    db.registrar_mensaje_entrante(telefono)          # abre la ventana de 24 h
+        if not _ES_ID_DE_USUARIO.fullmatch(user_id):
+            return {"accion": "IGNORADO"}
+        # Sin número pero con su ID de usuario: el chatbot le responde con ese ID (Meta lo acepta en "recipient").
+        # No abre la ventana de las campañas: estas solo se envían a números.
+        log.info("Mensaje sin número: se pasa al chatbot con el ID de usuario.")
+    if telefono:
+        db.registrar_mensaje_entrante(telefono)      # abre la ventana de 24 h
 
     if pide_baja:
         por_boton = payload == config.PAYLOAD_NO_RECIBIR
@@ -264,6 +273,7 @@ def procesar_mensaje_entrante(db: Database, msg: dict, nombre_contacto: str = ""
     reenvio = {
         "id": str(msg.get("id") or ""),
         "telefono": telefono,
+        "usuario": user_id,
         "nombre": nombre_contacto,
         "tipo": str(msg.get("type") or ""),
         "texto": texto,
@@ -358,14 +368,17 @@ def procesar_eco(db: Database, eco: dict) -> dict:
     le pasa al chatbot, para que sepa que una persona ya está atendiendo ese chat y no responda encima.
     """
     telefono = _a_e164(eco.get("to"))
-    if not telefono:
+    usuario = str(eco.get("to_user_id") or "").strip()
+    if not telefono and not _ES_ID_DE_USUARIO.fullmatch(usuario):
         return {"accion": "IGNORADO"}
     texto, _payload = _texto_y_payload(eco)
     tipo = str(eco.get("type") or "")
-    log.info("Respuesta desde la app WhatsApp Business a %s (tipo %s).", enmascarar_telefono(telefono), tipo)
+    log.info("Respuesta desde la app WhatsApp Business a %s (tipo %s).",
+             enmascarar_telefono(telefono) if telefono else "un cliente sin número", tipo)
     return {"accion": "ECO", "telefono": telefono, "reenvio": {
         "id": str(eco.get("id") or ""),
         "telefono": telefono,
+        "usuario": usuario,
         "nombre": "",
         "tipo": tipo,
         "texto": texto or (f"[{tipo}]" if tipo else ""),
@@ -450,10 +463,16 @@ def procesar_payload(db: Database, datos) -> dict:
                 for st in valor.get("statuses") or []:
                     _seguro(resumen, procesar_status, db, st)
                     resumen["statuses"] += 1
-                nombres = {str(c.get("wa_id") or ""): str((c.get("profile") or {}).get("name") or "")
-                           for c in valor.get("contacts") or [] if isinstance(c, dict)}
+                nombres: dict[str, str] = {}
+                for c in valor.get("contacts") or []:
+                    if isinstance(c, dict):
+                        perfil = c.get("profile") or {}
+                        nombre = str(perfil.get("name") or perfil.get("username") or "")
+                        for clave in (c.get("wa_id"), c.get("user_id")):
+                            if clave:
+                                nombres[str(clave)] = nombre
                 for msg in valor.get("messages") or []:
-                    nombre = nombres.get(str(msg.get("from") or ""), "")
+                    nombre = nombres.get(str(msg.get("from") or ""), "") or nombres.get(str(msg.get("from_user_id") or ""), "")
                     r = _seguro(resumen, procesar_mensaje_entrante, db, msg, nombre)
                     resumen["mensajes"] += 1
                     resumen["bajas"] += 1 if r.get("accion") == "BAJA" else 0
